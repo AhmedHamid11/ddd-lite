@@ -11,12 +11,5 @@
     "zed": false,
     "cloud": false
   },
-  "version": 1,
-  "devin": {
-    "org_id": "org-bf5918f48c2144daa7fab7ba7f5ed3ca"
-  },
-  "shell": {
-    "setup_complete": true
-  },
-  "theme_mode": "dark"
+  "version": 1
 }
