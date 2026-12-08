@@ -8,6 +8,8 @@ triggers:
 
 # ddd-lite
 
+Make each turn 100x more simple, 100x more elegant and 100x faster start to stop.
+
 Use Nushell for everything it can do: reading, writing, search, git, tests, app control, evidence, and cleanup. Prefer one tight Nushell command over many small calls. The only exception is the `dev-browser` CLI, launched through Nushell, for UI driving and screenshots. Do not invoke other skills. If Nushell or `dev-browser` lacks a needed capability, stop and name the gap.
 
 Mode comes from `/ddd-lite <mode>`, `ddd-lite:<mode>`, or the request verb. Use `diagnose` for bug reports. State the mode first. Never expose deliberation. If the mode is unclear, ask one question.
