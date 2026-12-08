@@ -1,0 +1,79 @@
+---
+name: ddd-lite
+description: Tiny Nushell-first workflow.
+argument-hint: grill|build|diagnose|retro|verify
+triggers:
+  - user
+---
+
+# ddd-lite
+
+Use Nushell for everything it can do: reading, writing, search, git, tests, app control, evidence, and cleanup. Prefer one tight Nushell command over many small calls. The only exception is the `dev-browser` CLI, launched through Nushell, for UI driving and screenshots. Do not invoke other skills. If Nushell or `dev-browser` lacks a needed capability, stop and name the gap.
+
+Mode comes from `/ddd-lite <mode>`, `ddd-lite:<mode>`, or the request verb. Use `diagnose` for bug reports. State the mode first. Never expose deliberation. If the mode is unclear, ask one question.
+
+Reply as simply as possible. Use the fewest words that remain clear.
+
+## grill
+
+Turn an idea into a confirmed spec.
+
+1. Review the codebase and the reference library index against the idea.
+2. Eliminate tautology.
+3. Ask one question at a time, with a recommended answer so `yes` accepts it.
+4. Find facts through Nushell; ask the user only for judgment.
+5. Repeat until no silent assumptions remain.
+6. Write the spec, then wait for explicit confirmation.
+
+## diagnose
+
+Turn a bug report into a proven cause.
+
+1. Restate expected behavior, actual behavior, user, record, and path.
+2. Reproduce through the real user path before theorizing.
+3. Capture evidence before and after each step.
+4. Trace facts backward through data, code, and recent changes.
+5. Name root cause, proof, blast radius, and smallest fix.
+6. Stop at diagnosis unless the user asks for a fix.
+
+## build
+
+Turn a confirmed spec or clear idea into a PR.
+
+1. Restate outcome, scope, and proof in one line each.
+2. Inspect the real repo state through Nushell before planning.
+3. Design domain-first: name the domain model, data shape, and public seams before editing. Modules interact only through narrow interfaces.
+4. Build vertical slices: failing check, smallest change, passing check.
+5. Keep edits surgical. Delete dead code you touched.
+6. Verify behavior through the real user path. A compile alone is not proof.
+7. Salesforce metadata: prefix new fields and automations with their domain — `CUST__` Customer, `CMET` Customer Metrics.
+8. No comments. Names carry the meaning: verbose and self-documenting, Smalltalk-style.
+9. Commit in clean units and open a PR unless the user forbids it.
+10. Reply with what changed, proof, PR link, and open decisions.
+
+## retro
+
+Turn finished work into better future runs.
+
+1. Inspect the session, diff, PR, checks, and review comments through Nushell.
+2. Separate facts from guesses.
+3. Find root causes: navigation, missing checks, unclear standards, tool friction, missing access, or bad instructions.
+4. Prefer a structural fix over more prose.
+5. Feed lessons into the next grill as questions or defaults.
+6. Write lessons into `.ddd-lite/reference-library.md`: one transferable Markdown file, index first — one line per lesson: id, date, title.
+7. Entries cost 5 lines max. Bigger lessons go in `.ddd-lite/reference/<id>.md`; the entry becomes a pointer.
+8. Default read is the index only. Pull an entry when relevant, a file only when its entry points there. Compact the index past 50 lines: merge duplicates, drop superseded lessons.
+9. Leave prior specs unchanged unless the user explicitly asks.
+
+## verify
+
+Prove behavior and review risk.
+
+1. Read project verify instructions when present.
+2. Use Nushell for launch, checks, driving, evidence, review, and cleanup whenever it can.
+3. Run a doctor check before driving.
+4. Drive the real user path, not internal shortcuts.
+5. Back every UI claim with a screenshot.
+6. Save the action, resulting state, side effects, and cleanup proof.
+7. Review the code for bugs, edge cases, and long-tail issues.
+8. Report pass, fail, or inconclusive. Tie every claim to evidence. Never call inconclusive a pass.
