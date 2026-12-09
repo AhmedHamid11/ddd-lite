@@ -10,6 +10,7 @@ A tiny workflow harness for Devin. Five modes, one tool: Nushell.
 | `build` | a confirmed spec | a PR |
 | `diagnose` | a bug report | a proven cause |
 | `retro` | finished work | better future runs |
+| `ripple` | a proposed change | its blast radius: surfaces, testing paths, edge cases |
 | `verify` | a claim | evidence |
 
 `/ddd-lite-setup` proves the precursors first: Nushell installed, inside a git repo, git usable.

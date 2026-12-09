@@ -1,7 +1,7 @@
 ---
 name: ddd-lite
 description: Tiny Nushell-first workflow.
-argument-hint: grill|build|diagnose|retro|verify
+argument-hint: grill|build|diagnose|retro|verify|ripple
 triggers:
   - user
 ---
@@ -66,6 +66,18 @@ Turn finished work into better future runs.
 7. Entries cost 5 lines max. Bigger lessons go in `.ddd-lite/reference/<id>.md`; the entry becomes a pointer.
 8. Default read is the index only. Pull an entry when relevant, a file only when its entry points there. Compact the index past 50 lines: merge duplicates, drop superseded lessons.
 9. Leave prior specs unchanged unless the user explicitly asks.
+
+## ripple
+
+Map what a change touches before it ships.
+
+1. Restate the change in one line.
+2. Find every place the same concept appears — search through Nushell, never memory.
+3. Separate direct effects from lookalikes: same metric name, different code path.
+4. Check time-split effects: future runs versus records created under the old rule.
+5. List the full testing paths: every user path the change touches, in order.
+6. Name each edge case worth thinking through, one line each, with a recommended answer.
+7. Output affected surfaces, testing paths, edge cases. Stop there unless told to build.
 
 ## verify
 
