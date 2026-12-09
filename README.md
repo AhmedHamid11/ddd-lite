@@ -17,8 +17,10 @@ A tiny workflow harness for Devin. Five modes, one tool: Nushell.
 
 ## Install
 
+1. Install Nushell for your platform — macOS `brew install nushell`, Windows `winget install nushell`, Linux see [nushell.sh](https://www.nushell.sh/book/installation.html).
+2. Copy the skills in:
+
 ```bash
-brew install nushell
 mkdir -p ~/.config/devin/skills
 cp -r ddd-lite ddd-lite-setup ~/.config/devin/skills/
 ```
