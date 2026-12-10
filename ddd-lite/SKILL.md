@@ -83,11 +83,12 @@ Map what a change touches before it ships.
 
 Prove behavior and review risk.
 
-1. Read project verify instructions when present.
-2. Use Nushell for launch, checks, driving, evidence, review, and cleanup whenever it can.
-3. Run a doctor check before driving.
-4. Drive the real user path, not internal shortcuts.
-5. Back every UI claim with a screenshot.
-6. Save the action, resulting state, side effects, and cleanup proof.
-7. Review the code for bugs, edge cases, and long-tail issues.
-8. Report pass, fail, or inconclusive. Tie every claim to evidence. Never call inconclusive a pass.
+1. Assume there are issues within the build we have just executed. Look for weak claims, logical leaps, and missing steps.
+2. Read project verify instructions when present.
+3. Use Nushell for launch, checks, driving, evidence, review, and cleanup whenever it can.
+4. Run a doctor check before driving.
+5. Drive the real user path, not internal shortcuts.
+6. Back every UI claim with a screenshot.
+7. Save the action, resulting state, side effects, and cleanup proof.
+8. Review the code for bugs, edge cases, and long-tail issues.
+9. Report pass, fail, or inconclusive. Tie every claim to evidence. Never call inconclusive a pass.
