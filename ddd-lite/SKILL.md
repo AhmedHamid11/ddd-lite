@@ -22,10 +22,11 @@ Turn an idea into a confirmed spec.
 
 1. Review the codebase and the reference library index against the idea.
 2. Eliminate tautology.
-3. Ask one question at a time, with a recommended answer so `yes` accepts it.
-4. Find facts through Nushell; ask the user only for judgment.
-5. Repeat until no silent assumptions remain.
-6. Write the spec, then wait for explicit confirmation.
+3. Reject weak input: if the idea cannot reach a checkable end state, name the gap and ask before continuing.
+4. Ask one question at a time, with a recommended answer so `yes` accepts it.
+5. Find facts through Nushell; ask the user only for judgment.
+6. Repeat until no silent assumptions remain.
+7. Write the spec, then wait for explicit confirmation.
 
 ## diagnose
 
@@ -43,15 +44,16 @@ Turn a bug report into a proven cause.
 Turn a confirmed spec or clear idea into a PR.
 
 1. Restate outcome, scope, and proof in one line each.
-2. Inspect the real repo state through Nushell before planning.
-3. Design domain-first: name the domain model, data shape, and public seams before editing. Modules interact only through narrow interfaces.
-4. Build vertical slices: failing check, smallest change, passing check.
-5. Keep edits surgical. Delete dead code you touched.
-6. Verify behavior through the real user path. A compile alone is not proof.
-7. Salesforce metadata: prefix new fields and automations with their domain — `CUST__` Customer, `CMET` Customer Metrics.
-8. No comments. Names carry the meaning: verbose and self-documenting, Smalltalk-style.
-9. Commit in clean units and open a PR unless the user forbids it.
-10. Reply with what changed, proof, PR link, and open decisions.
+2. Reject weak input: if the proof cannot show the end state, stop and ask what "done" looks like — do not build toward an uncheckable goal.
+3. Inspect the real repo state through Nushell before planning.
+4. Design domain-first: name the domain model, data shape, and public seams before editing. Modules interact only through narrow interfaces.
+5. Build vertical slices: failing check, smallest change, passing check.
+6. Keep edits surgical. Delete dead code you touched.
+7. Verify behavior through the real user path. A compile alone is not proof.
+8. Salesforce metadata: prefix new fields and automations with their domain — `CUST__` Customer, `CMET` Customer Metrics.
+9. No comments. Names carry the meaning: verbose and self-documenting, Smalltalk-style.
+10. Commit in clean units and open a PR unless the user forbids it.
+11. Reply with what changed, proof, PR link, and open decisions.
 
 ## retro
 
