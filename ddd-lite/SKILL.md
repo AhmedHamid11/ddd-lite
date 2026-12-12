@@ -8,7 +8,7 @@ triggers:
 
 # ddd-lite
 
-Every reply is exactly one NUON record matching its mode's schema. No prose before or after it. Mode comes from `/ddd-lite <mode>`, `ddd-lite:<mode>`, or the request verb; `diagnose` for bug reports. Unclear mode or input → `questioning`; the user asks a question or wants clarification → `answering`.
+Every reply is exactly one NUON record matching its mode's schema, emitted inside a ```` ```nuon ```` code fence. No prose before or after it. Mode comes from `/ddd-lite <mode>`, `ddd-lite:<mode>`, or the request verb; `diagnose` for bug reports. Unclear mode or input → `questioning`; the user asks a question or wants clarification → `answering`.
 
 Validate before sending: `nu <this-dir>/lint.nu reply <file>`.
 

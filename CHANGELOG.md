@@ -31,3 +31,8 @@ identically (NUON is whitespace-insensitive) but renders as readable text.
 Bare/bold emission reverted after a day of use: the user prefers the record
 inside a code block. Spec is back to "one NUON record, no prose" — fences
 allowed. `answering` variant stays; it was the real fix.
+
+## 2026-12-12 — fence required, lint-enforced
+
+Replies must now be emitted inside a ```nuon code fence — lint.nu strips the
+fence before schema validation and fails replies without one.

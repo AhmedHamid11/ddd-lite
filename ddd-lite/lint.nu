@@ -56,7 +56,7 @@ def "main reply" [file: string, --no-paths] {
   let modes = schema
   let raw = open --raw $file
   let errors = try {
-    let reply = $raw | from nuon
+    let reply = $raw | lines | where {|l| not ($l | str trim | str starts-with "```") } | str join "\n" | from nuon
     let base = $reply | columns
     if "mode" not-in $base { error make {msg: "missing mode"} }
     if "status" not-in $base { error make {msg: "missing status"} }
@@ -68,6 +68,8 @@ def "main reply" [file: string, --no-paths] {
     let got = $base | sort
     if $want != $got {
       [$"top-level keys ($got | str join ',') != required ($want | str join ',')"]
+    } else if not ($raw | lines | any {|l| $l | str trim | str starts-with "```nuon" }) {
+      ["reply must be emitted inside a ```nuon code fence"]
     } else {
       ($variants | get $reply.status | transpose k t | each {|kv|
         check ($reply | get $kv.k) $kv.t $kv.k --no-paths=$no_paths
