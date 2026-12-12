@@ -25,3 +25,9 @@ New variant on all six modes: `answering: { answer: line }`. Preamble routes
 Replies were landing inside markdown code blocks, making them scrollable boxes.
 Spec now requires the record emitted bare with one key per line — parses
 identically (NUON is whitespace-insensitive) but renders as readable text.
+
+## 2026-12-12 — revert display rules
+
+Bare/bold emission reverted after a day of use: the user prefers the record
+inside a code block. Spec is back to "one NUON record, no prose" — fences
+allowed. `answering` variant stays; it was the real fix.

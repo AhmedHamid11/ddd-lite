@@ -54,8 +54,9 @@ def check [value, t, loc, --no-paths] {
 
 def "main reply" [file: string, --no-paths] {
   let modes = schema
+  let raw = open --raw $file
   let errors = try {
-    let reply = open --raw $file | from nuon
+    let reply = $raw | from nuon
     let base = $reply | columns
     if "mode" not-in $base { error make {msg: "missing mode"} }
     if "status" not-in $base { error make {msg: "missing status"} }
