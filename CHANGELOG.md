@@ -11,3 +11,11 @@ the remaining prose rules govern tool use, not reply shape.
 
 Added: `lint.nu` (reply/reflib/diff checks), `setup.nu` (checks emit the record),
 `eval-score.nu` (ablation harness). Context cost down 39% (5,729 B → 3,518 B).
+
+## 2026-12-12 — add `answering` variant (bug)
+
+Every mode only had deliverable statuses (`questioning`, `blocked`, deliverables).
+A user asking for clarification mid-conversation forced the agent to jam the
+answer into `question`/`recommended` — observed producing off-topic threads.
+New variant on all six modes: `answering: { answer: line }`. Preamble routes
+"the user asks a question or wants clarification" to it.

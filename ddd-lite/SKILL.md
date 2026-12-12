@@ -8,7 +8,7 @@ triggers:
 
 # ddd-lite
 
-Every reply is exactly one NUON record matching its mode's schema. No prose before or after it. Mode comes from `/ddd-lite <mode>`, `ddd-lite:<mode>`, or the request verb; `diagnose` for bug reports. Unclear mode or input → `questioning`.
+Every reply is exactly one NUON record matching its mode's schema. No prose before or after it. Mode comes from `/ddd-lite <mode>`, `ddd-lite:<mode>`, or the request verb; `diagnose` for bug reports. Unclear mode or input → `questioning`; the user asks a question or wants clarification → `answering`.
 
 Validate before sending: `nu <this-dir>/lint.nu reply <file>`.
 
@@ -19,24 +19,28 @@ Validate before sending: `nu <this-dir>/lint.nu reply <file>`.
       questioning: { question: line, recommended: line }
       spec_ready:  { spec_path: path }
       blocked:     { gap: line, question: line, recommended: line }
+      answering: { answer: line }
     }
     diagnose: {
       diagnosed: { expected: line, actual: line, record: line, path: line,
                    root_cause: line, proof: path, blast_radius: [line],
                    smallest_fix: line }
       blocked:   { gap: line, question: line, recommended: line }
+      answering: { answer: line }
     }
     build: {
       pr_open:  { outcome: line, scope: line, changed: [line],
                   checks: [{ name: line, before: line, after: line }],
                   proof: path, pr: url, open_decisions: [line] }
       blocked:  { gap: line, question: line, recommended: line }
+      answering: { answer: line }
     }
     ripple: {
       mapped:   { change: line, surfaces: [line], test_paths: [line],
                   time_split: line,
                   edge_cases: [{ case: line, recommendation: line }] }
       blocked:  { gap: line, question: line, recommended: line }
+      answering: { answer: line }
     }
     verify: {
       passed:       { doctor: bool, claims: [{ claim: line, evidence: path }],
@@ -46,6 +50,7 @@ Validate before sending: `nu <this-dir>/lint.nu reply <file>`.
       inconclusive: { doctor: bool, claims: [{ claim: line, evidence: path }],
                       bugs: [line], cleanup: line }
       blocked:      { gap: line, question: line, recommended: line }
+      answering: { answer: line }
     }
     retro: {
       recorded: { causes: [{ cause: line,
@@ -53,6 +58,7 @@ Validate before sending: `nu <this-dir>/lint.nu reply <file>`.
                                    tool-friction missing-access bad-instructions] }],
                   lessons: [line], structural_fixes: [line] }
       blocked:  { gap: line, question: line, recommended: line }
+      answering: { answer: line }
     }
     setup: {
       pass: { checks: [{ name: line, ok: bool, detail: line }] }
