@@ -34,10 +34,10 @@ Then in any Devin chat:
 
 ## How it runs
 
-- Nushell does everything it can: reading, writing, search, git, tests, evidence, cleanup.
-- The one exception is the `dev-browser` CLI, used through Nushell for UI driving and screenshots.
-- Mode comes from `/ddd-lite <mode>` or the request verb. One question at a time in grill.
-- Every UI claim needs a screenshot. `inconclusive` never counts as a pass.
+- Every reply is exactly one NUON record matching the mode's schema — no prose around it. The schema lives inside `SKILL.md` as a ```nuon block.
+- `ddd-lite/lint.nu` validates a reply before it is sent: `nu lint.nu reply <file>` checks required keys, closed status enums, line-length caps, and that `path` values exist on disk. `lint.nu reflib <file>` enforces the reference-library format; `lint.nu diff <file>` rejects added comments and custom fields without a domain prefix.
+- `ddd-lite/setup.nu` emits the setup-check record itself — the setup skill just runs it.
+- Nushell does everything else it can: reading, writing, search, git, tests, evidence, cleanup. The one exception is the `dev-browser` CLI for UI driving and screenshots.
 
 ## Build standards
 
