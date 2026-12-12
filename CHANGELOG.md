@@ -19,3 +19,9 @@ A user asking for clarification mid-conversation forced the agent to jam the
 answer into `question`/`recommended` — observed producing off-topic threads.
 New variant on all six modes: `answering: { answer: line }`. Preamble routes
 "the user asks a question or wants clarification" to it.
+
+## 2026-12-12 — bare records, no code fences
+
+Replies were landing inside markdown code blocks, making them scrollable boxes.
+Spec now requires the record emitted bare with one key per line — parses
+identically (NUON is whitespace-insensitive) but renders as readable text.
