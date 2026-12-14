@@ -1,6 +1,6 @@
 {
   "name": "ddd-lite",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Grill, build, verify, ripple, reverify loop with JSON-typed replies",
   "platforms": ["local"]
 }

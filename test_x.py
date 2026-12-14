@@ -1,0 +1,104 @@
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+X = os.path.join(HERE, "x.py")
+LINT = os.path.join(HERE, "lint.py")
+
+
+def write_png(path, width, height):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    raw_rows = b"".join(b"\x00" + b"\xff\xff\xff" * width for _ in range(height))
+    with open(path, "wb") as png_file:
+        png_file.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                       + chunk(b"IDAT", zlib.compress(raw_rows)) + chunk(b"IEND", b""))
+
+
+class TestXPage(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        write_png(os.path.join(self.folder.name, "before.png"), 200, 100)
+        write_png(os.path.join(self.folder.name, "after.png"), 200, 100)
+        self.spec = {
+            "title": "Card fix", "date": "2026-12-14", "fixed": "Card shows **once**.",
+            "changes": [{"what": "Total", "before": "$2,387.70", "after": "$1,193.85"}],
+            "media": {"before": {"src": "before.png", "alt": "old", "crop": [0, 10, 200, 50]},
+                      "after": {"src": "after.png", "alt": "new"}},
+            "issue": "A copy was counted.",
+            "thread": [{"label": "Proof", "text": "Test passes.", "code": "ok <1>"}],
+            "evidence": ["before.png"]}
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def render(self):
+        spec_path = os.path.join(self.folder.name, "x-spec.json")
+        output_path = os.path.join(self.folder.name, "x.html")
+        json.dump(self.spec, open(spec_path, "w"))
+        result = subprocess.run([sys.executable, X, spec_path, output_path], capture_output=True, text=True)
+        page = open(output_path).read() if os.path.exists(output_path) else ""
+        return result, page
+
+    def test_renders_before_after_and_thread(self):
+        result, page = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("$2,387.70", page)
+        self.assertIn("$1,193.85", page)
+        self.assertIn('class="side before"', page)
+        self.assertIn('class="side after"', page)
+        self.assertIn("<b>once</b>", page)
+        self.assertIn("ok &lt;1&gt;", page)
+        self.assertIn("What was wrong", page)
+        self.assertIn("aspect-ratio:200/50", page)
+        self.assertIn("margin-top:-5.0000%", page)
+
+    def test_missing_required_key_fails(self):
+        del self.spec["issue"]
+        result, page = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing keys ['issue']", result.stdout)
+        self.assertEqual(page, "")
+
+    def test_unknown_key_fails(self):
+        self.spec["changes"][0]["note"] = "x"
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("unknown keys ['note']", result.stdout)
+
+    def test_crop_outside_image_fails(self):
+        self.spec["media"]["before"]["crop"] = [0, 80, 200, 50]
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("outside the 200x100 image", result.stdout)
+
+    def test_missing_image_fails(self):
+        self.spec["media"]["after"]["src"] = "gone.png"
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("image not found", result.stdout)
+
+    def test_empty_changes_fails(self):
+        self.spec["changes"] = []
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("non-empty list", result.stdout)
+
+    def test_posted_record_lints(self):
+        _, _ = self.render()
+        record = {"mode": "x", "status": "posted", "page": os.path.join(self.folder.name, "x.html"),
+                  "fixed": "card shows once", "before": "$2,387.70", "after": "$1,193.85"}
+        reply_path = os.path.join(self.folder.name, "reply.json")
+        open(reply_path, "w").write("```json\n" + json.dumps(record) + "\n```\n")
+        result = subprocess.run([sys.executable, LINT, "reply", reply_path], capture_output=True, text=True)
+        self.assertEqual(result.stdout.strip(), "ok", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

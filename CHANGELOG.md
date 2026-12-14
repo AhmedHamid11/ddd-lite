@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-14 — x mode, retro fixed
+
+New `/ddd-lite:x`: writes a fix up as an X-style post page. The first post says
+what was fixed and shows each changed value as a struck-through red Before next
+to a green After, with cropped before/after screenshots under it. Replies explain
+what was wrong and carry the proof. `x.py` renders it from a JSON spec.
+
+Retro could not save lessons: the protocol said lessons "append through"
+`lint.py reflib`, which only checks a file and never writes one, and no file was
+named. New `retro.py add` writes `<repo>/.ddd-lite/reference-library.md`, runs
+the same check, and undoes the write if it fails.
+
 ## 2026-12-14 — plugin, one loop, no Nushell
 
 The skill is now an installable Devin plugin: `devin plugins install

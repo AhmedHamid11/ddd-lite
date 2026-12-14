@@ -28,6 +28,7 @@ Requires python3 and git. No Nushell.
 | `/ddd-lite:reverify` | rerun every claim fresh, show all proof, ask for prod approval |
 | `/ddd-lite:diagnose` | reproduce a bug through the real user path and find the root cause |
 | `/ddd-lite:retro` | record causes, lessons, and structural fixes from a session |
+| `/ddd-lite:x` | turn a finished fix into an X-style post page that shows before vs after |
 | `/ddd-lite:setup` | prove python3 and git work before any mode runs |
 
 `loop` is the default for any change request; bug reports start in `diagnose`.
@@ -50,6 +51,10 @@ has two stops: the grill questions at the start, and `ready` at the end.
   `lint.py diff <file>` rejects added comments and custom fields without a
   domain prefix.
 - `setup.py` emits the setup-check record itself — the setup skill just runs it.
+- `retro.py add` writes lessons to `.ddd-lite/reference-library.md` in the repo and
+  undoes the write if the format check fails.
+- `x.py <spec.json> <out.html>` renders the X-style fix page; it rejects unknown
+  keys, missing images, and crop boxes outside the image.
 - `trace-summary.py` builds the session record from an exported trace
   (`start.sh` runs it on exit).
 
