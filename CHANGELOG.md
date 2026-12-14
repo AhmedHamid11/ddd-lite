@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-14 — plugin, one loop, no Nushell
+
+The skill is now an installable Devin plugin: `devin plugins install
+AhmedHamid11/ddd-lite` exposes nine `/ddd-lite:<mode>` commands. Two modes are
+new — `loop` (the default for change requests) and `reverify`. The loop runs
+grill → build → verify → ripple, sending ripple hits back to grill until clean,
+then reverify; it stops only at the opening grill questions and the final
+`ready` record. Ripple reports hits only — clean surfaces are one line in
+`checked`. Approval of `ready` covers the production deploy in full, no
+re-asking. `answering` is now a list of plain lines.
+
+Replies moved from NUON to JSON inside a ```json fence; the schema lives in
+`PROTOCOL.md`. `lint`, `setup`, and `trace-summary` are Python (stdlib only);
+Nushell is dropped entirely — requirements are python3 and git.
+
+
 ## 2026-12-12 — replies are data now
 
 Mode replies are NUON records against a per-mode schema embedded in `SKILL.md`,
