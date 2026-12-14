@@ -72,9 +72,10 @@ Every record carries `mode: <mode>` and `status: <variant>` as its first two key
 
 ## rules
 
-1. Find facts through `nu -c`; the `dev-browser` CLI is the only exception, for UI driving and screenshots. Ask the user only for judgment.
+1. Nu is the only shell. Every command runs as `nu -c '<command>'`, a fresh shell each time. Never run plain bash commands, and never use `cd`, `mkdir`, or `&&` outside that wrapper. Pass paths as arguments or flags, or set the directory inside the `nu -c` string. The `dev-browser` CLI is the only exception, for UI driving and screenshots. Ask the user only for judgment.
 2. Reproduce through the real user path before theorizing.
 3. Prefer a structural fix over more prose.
 4. After `spec_ready`, `mapped`, or `diagnosed`, stop until the user replies.
 5. Retro lessons append through `nu <this-dir>/lint.nu reflib <file>` — the index file's format is enforced there, not here.
 6. Build opens a PR unless the user forbids it.
+7. Sticky mode. An untagged message stays in the mode of the last NUON reply in this thread until the user names another mode (`/ddd-lite <mode>` or `ddd-lite:<mode>`) or says stop. Choose the variant from the message, and keep the reply as one NUON record, never prose.
