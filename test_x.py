@@ -90,6 +90,13 @@ class TestXPage(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("non-empty list", result.stdout)
 
+    def test_status_shows_only_when_given(self):
+        _, page = self.render()
+        self.assertNotIn('class="status"', page)
+        self.spec["status"] = "Waiting for your approval"
+        _, page = self.render()
+        self.assertIn('<span class="status">Waiting for your approval</span>', page)
+
     def test_long_sentence_fails(self):
         self.spec["issue"] = " ".join(["word"] * 21) + "."
         result, page = self.render()

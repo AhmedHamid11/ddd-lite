@@ -8,7 +8,7 @@ import re
 import struct
 import sys
 
-SPEC_KEYS = {"title", "date", "author", "fixed", "changes", "media", "issue", "thread", "evidence"}
+SPEC_KEYS = {"title", "date", "status", "author", "fixed", "changes", "media", "issue", "thread", "evidence"}
 REQUIRED_SPEC_KEYS = {"title", "date", "fixed", "changes", "issue"}
 IMAGE_KEYS = {"src", "alt", "crop"}
 THREAD_KEYS = {"label", "text", "image", "code"}
@@ -251,9 +251,10 @@ pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--c
 .arrow{align-self:center;width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2}
 .media{margin-top:12px;display:grid;gap:2px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .shot{position:relative;display:block;overflow:hidden;background:var(--code)}
-.shot img{display:block;width:100%} .shot img.cropped{max-width:none}
+.shot img{display:block;width:100%;max-height:560px;object-fit:cover;object-position:top} .shot img.cropped{max-width:none;max-height:none}
 .badge{position:absolute;right:10px;top:10px;font-size:12px;font-weight:700;color:#fff;padding:2px 8px;border-radius:4px}
 .badge.before{background:var(--red)} .badge.after{background:var(--green)}
+.status{color:var(--text);font-weight:700}
 .meta{color:var(--muted);margin:14px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .actions{display:flex;justify-content:space-between;max-width:425px;padding-top:10px}
 .main .actions{max-width:none;padding:10px 4px 0}
@@ -285,11 +286,12 @@ def render(spec, output_directory):
         raise SpecError("date: expected YYYY-MM-DD")
     short_date = f"{date:%b} {date.day}"
     long_date = f"{date:%b} {date.day}, {date.year}"
+    status_html = f' · <span class="status">{html.escape(spec["status"])}</span>' if spec.get("status") else ""
     main_post = (
         f'<article class="post main"><div class="head">{head_html(author)}</div>'
         f'<div class="text">{paragraphs(spec["fixed"])}</div>'
         f'{changes_html(spec["changes"])}{media_html(spec.get("media"), output_directory)}'
-        f'<div class="meta">{long_date} · Fix shipped</div>{actions_html()}</article>')
+        f'<div class="meta">{long_date}{status_html}</div>{actions_html()}</article>')
     replies = thread_html(spec.get("thread", []), author, spec["issue"], short_date, output_directory,
                           spec.get("evidence") or [])
     return (
