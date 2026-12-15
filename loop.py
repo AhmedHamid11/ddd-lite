@@ -278,6 +278,7 @@ def main():
         sys.exit(2)
     try:
         print(f"ok {STEPS[arguments[0]][0](*arguments[1:])}")
+        print(f"ledger {os.path.abspath(ledger_path_in(arguments[1]))}")
     except LoopError as error:
         print(error)
         sys.exit(1)
