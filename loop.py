@@ -39,6 +39,10 @@ def done_lines(sections):
     return [line for line in sections.get("done looks like", []) if line.startswith("- ")]
 
 
+def atom_lines(sections):
+    return [line for line in sections.get("atoms", []) if line.startswith("- ")]
+
+
 def ripple_lines(sections):
     return [line for line in sections.get("ripples", []) if line.lower() != "none"]
 
@@ -50,6 +54,8 @@ def spec_errors(spec_path):
         errors.append("missing '## Outcome' with at least one line: say what the user gets")
     if not done_lines(sections):
         errors.append("missing '## Done looks like' with at least one '- ' line: say how to tell it is done")
+    if not atom_lines(sections):
+        errors.append("missing '## Atoms' with at least one '- ' line: break the change into its smallest parts")
     if not sections.get("ripples"):
         errors.append("missing '## Ripples': list what else this touches, or write 'None'")
     for line in ripple_lines(sections):

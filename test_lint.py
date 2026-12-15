@@ -55,6 +55,11 @@ The card shows the total once.
 
 - The card shows $1,193.85.
 
+## Atoms
+
+- The card reads the new total.
+- The export reads the new total.
+
 ## Ripples
 
 - high | The export reads the same total | Export uses the new total
@@ -207,6 +212,12 @@ class TestSpec(unittest.TestCase):
         self.assertIn("missing '## Outcome'", r.stdout)
         self.assertIn("missing '## Done looks like'", r.stdout)
         self.assertIn("missing '## Ripples'", r.stdout)
+
+    def test_spec_without_atoms_fails(self):
+        spec = GOOD_SPEC.replace("## Atoms\n\n- The card reads the new total.\n- The export reads the new total.\n\n", "")
+        r = run_lint("spec", write_spec(spec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("missing '## Atoms'", r.stdout)
 
     def test_ripple_line_without_impact_fails(self):
         r = run_lint("spec", write_spec(GOOD_SPEC + "- The export breaks\n"))

@@ -131,6 +131,7 @@ The spec is `<thread folder>/spec.md` (thread folder: see "x"). Check it with `p
 
 - `## Outcome` — what the user gets, in plain words.
 - `## Done looks like` — one `- ` line for each thing that must be true when the work is done. Each line must be checkable.
+- `## Atoms` — one `- ` line for each atom: the smallest change you can say in one plain sentence and undo on its own while everything else still works. Each atom ships as its own PR.
 - `## Decisions` — one `- ` line for each choice made for the user, with what its ripple found.
 - `## Ripples` — one line for each hit: `- high | what it touches | fix` or `- low | what it touches | fix`. Write `None` when a ripple found nothing.
 
