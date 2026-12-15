@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.6.0: atomic changes, one PR per atom
+
+Every spec now needs an `## Atoms` section: one line for each atom, the smallest
+change you can say in one plain sentence and undo on its own. `lint.py spec`
+and the loop's ripple refuse a spec without one.
+
+Build ships one PR per atom, one commit each. An atom that needs an earlier one
+branches from that atom's branch, and its PR targets it; the title names the
+atom number and the PR it stacks on. The `ready` and `build` records list the
+atoms with their PRs instead of the old changed list and single PR line, and
+lint checks the record against the spec. The proof page adds an "Atoms" post.
+
 ## 2026-12-15 — ddd 2.5.0: the loop is enforced
 
 The loop's order is now checked by code. New `loop.py` records each step in
