@@ -252,6 +252,9 @@ def ready_errors(reply):
     if not os.path.exists(spec_path_in(folder)):
         return errors
     sections = spec_sections(spec_path_in(folder))
+    if len(reply["atoms"]) != len(atom_lines(sections)):
+        errors.append(f"the spec lists {len(atom_lines(sections))} atoms but the record has "
+                      f"{len(reply['atoms'])}: list each atom with its PR")
     if len(reply["claims"]) < len(done_lines(sections)):
         errors.append(f"{len(done_lines(sections))} done lines but {len(reply['claims'])} claims: "
                       "one claim for each done line")

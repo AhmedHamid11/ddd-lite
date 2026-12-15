@@ -103,9 +103,9 @@ class TestReply(unittest.TestCase):
 
     def test_proof_without_page_fails(self):
         rec = {"mode": "loop", "status": "ready", "outcome": "done",
-               "rounds": ["one"], "changed": ["lint.py"],
+               "rounds": ["one"], "atoms": [{"atom": "a", "pr": "none"}],
                "claims": [{"claim": "ported", "evidence": LINT}],
-               "ripples": [], "pr": "none", "approve": "ok?"}
+               "ripples": [], "approve": "ok?"}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("top-level keys", r.stdout)
@@ -178,9 +178,9 @@ class TestReply(unittest.TestCase):
 
     def test_nonexistent_path(self):
         rec = {"mode": "loop", "status": "ready", "outcome": "d",
-               "rounds": ["1"], "changed": [],
+               "rounds": ["1"], "atoms": [{"atom": "a", "pr": "n"}],
                "claims": [{"claim": "c", "evidence": "/no/such/file"}],
-               "ripples": [], "pr": "n", "approve": "a", "page": make_page()}
+               "ripples": [], "approve": "a", "page": make_page()}
         path = write_reply(rec)
         r = run_lint("reply", path)
         self.assertEqual(r.returncode, 1)
