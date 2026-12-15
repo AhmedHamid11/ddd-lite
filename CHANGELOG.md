@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.8.0: updates every 10 minutes while helpers work
+
+Background helpers cannot talk to you, so the agent now speaks for them: while
+a helper it started still runs, it waits in chunks of at most 10 minutes and
+posts a one-line update after each — what is running, how long it has run, and
+the latest sign of progress — instead of ending the turn. Holds in every mode.
+
 ## 2026-12-15 — ddd 2.7.0: the loop keeps going until a real stop
 
 The loop no longer halts mid-work waiting for you to type "continue". A turn
