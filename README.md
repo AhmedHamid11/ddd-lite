@@ -54,7 +54,8 @@ has two stops: the grill questions at the start, and `ready` at the end.
 - `retro.py add` writes lessons to `.ddd-lite/reference-library.md` in the repo and
   undoes the write if the format check fails.
 - `x.py <spec.json> <out.html>` renders the X-style fix page; it rejects unknown
-  keys, missing images, and crop boxes outside the image.
+  keys, missing images, crop boxes outside the image, sentences over 20 words,
+  and jargon words (it names the plain word to use).
 - `trace-summary.py` builds the session record from an exported trace
   (`start.sh` runs it on exit).
 

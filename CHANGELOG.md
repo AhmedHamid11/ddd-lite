@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-14 — x pages: plainer words, wider view
+
+`x.py` now refuses writing that is not plain: sentences over 20 words, and
+jargon words like "deploy" or "API" (it names the everyday word to use). Text
+inside code marks is exempt. The reading column grew from 600 to 860 pixels with
+bigger type, and the evidence list moved from a side box to the last post.
+
 ## 2026-12-14 — x mode, retro fixed
 
 New `/ddd-lite:x`: writes a fix up as an X-style post page. The first post says

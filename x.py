@@ -14,8 +14,51 @@ IMAGE_KEYS = {"src", "alt", "crop"}
 THREAD_KEYS = {"label", "text", "image", "code"}
 
 
+MAX_WORDS_PER_SENTENCE = 20
+PLAIN_WORDS = {
+    "utilize": "use", "leverage": "use", "via": "through", "deploy": "release", "deployed": "released",
+    "deploys": "releases", "deployment": "release", "endpoint": "web address", "payload": "data sent",
+    "refactor": "clean up", "regression": "old bug coming back", "null": "empty", "boolean": "yes/no",
+    "query": "lookup", "trigger": "automatic step", "metadata": "settings", "schema": "data layout",
+    "edge case": "unusual case", "rep-level": "rep's own", "i.e.": "that is", "e.g.": "for example",
+    "render": "show", "rendered": "shown", "instantiate": "create", "invoke": "run", "callout": "outside call",
+}
+JARGON_ACRONYMS = {"API", "LWC", "SOQL", "DML", "JSON", "UUID", "Apex", "CRUD", "SDK"}
+
+
 class SpecError(Exception):
     pass
+
+
+def plain_language_problems(text, where):
+    problems = []
+    text = re.sub(r"\*\*|`[^`]*`", "", text)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        word_count = len(sentence.split())
+        if word_count > MAX_WORDS_PER_SENTENCE:
+            problems.append(f"{where}: {word_count}-word sentence, max {MAX_WORDS_PER_SENTENCE}: \"{sentence[:60]}...\"")
+    for hard_word, plain_word in PLAIN_WORDS.items():
+        if re.search(rf"(?<![\w-]){re.escape(hard_word)}(?![\w-])", text, re.IGNORECASE):
+            problems.append(f"{where}: say \"{plain_word}\" instead of \"{hard_word}\"")
+    for acronym in JARGON_ACRONYMS:
+        if re.search(rf"\b{acronym}\b", text):
+            problems.append(f"{where}: \"{acronym}\" is jargon; say what it does")
+    return problems
+
+
+def plain_language_problems_in_spec(spec):
+    texts = [("fixed", spec.get("fixed", "")), ("issue", spec.get("issue", "")), ("title", spec.get("title", ""))]
+    for index, change in enumerate(spec.get("changes") or []):
+        if isinstance(change, dict):
+            texts.append((f"changes[{index}].what", change.get("what", "")))
+    for index, post in enumerate(spec.get("thread") or []):
+        if isinstance(post, dict):
+            texts += [(f"thread[{index}].text", post.get("text", "")), (f"thread[{index}].label", post.get("label", ""))]
+    problems = []
+    for where, text in texts:
+        if isinstance(text, str):
+            problems += plain_language_problems(text, where)
+    return problems
 
 
 def require_keys(record, allowed, required, where):
@@ -136,10 +179,21 @@ def context_html(label):
     return f'<div class="context">{html.escape(label)}</div>' if label else ""
 
 
-def thread_html(thread, author, issue, short_date, output_directory):
+def evidence_list_html(evidence, output_directory):
+    items = []
+    for relative_path in evidence:
+        if not os.path.exists(os.path.join(output_directory, relative_path)):
+            raise SpecError(f"evidence: file not found: {relative_path}")
+        items.append(f'<li><a href="{html.escape(relative_path)}" target="_blank">{html.escape(relative_path)}</a></li>')
+    return f'<ul class="files">{"".join(items)}</ul>'
+
+
+def thread_html(thread, author, issue, short_date, output_directory, evidence):
     if not isinstance(thread, list):
         raise SpecError("thread: expected a list")
     posts = [{"label": "What was wrong", "text": issue}] + thread
+    if evidence:
+        posts.append({"label": "Files behind this", "text": "Open any file to check it yourself."})
     rendered = []
     for index, post in enumerate(posts):
         where = "issue" if index == 0 else f"thread[{index - 1}]"
@@ -149,6 +203,8 @@ def thread_html(thread, author, issue, short_date, output_directory):
             body += f'<div class="media">{image_html(post["image"], output_directory, "", where + ".image")}</div>'
         if "code" in post:
             body += f'<pre>{html.escape(post["code"])}</pre>'
+        if index == len(posts) - 1 and evidence:
+            body += evidence_list_html(evidence, output_directory)
         rendered.append(
             f'<article class="post reply"><div class="rail"><div class="avatar">'
             f'{html.escape(author["name"][:1].upper())}</div></div><div class="content">'
@@ -159,26 +215,15 @@ def thread_html(thread, author, issue, short_date, output_directory):
     return "".join(rendered)
 
 
-def evidence_html(evidence, output_directory):
-    if not evidence:
-        return ""
-    items = []
-    for relative_path in evidence:
-        if not os.path.exists(os.path.join(output_directory, relative_path)):
-            raise SpecError(f"evidence: file not found: {relative_path}")
-        items.append(f'<li><a href="{html.escape(relative_path)}" target="_blank">{html.escape(relative_path)}</a></li>')
-    return f'<aside class="sidebar"><div class="box"><h2>Evidence</h2><ul>{"".join(items)}</ul></div></aside>'
-
-
 STYLE = """
 :root{--bg:#000;--text:#e7e9ea;--muted:#71767b;--line:#2f3336;--hover:#16181c;--blue:#1d9bf0;
 --red:#f4212e;--red-bg:rgba(244,33,46,.12);--green:#00ba7c;--green-bg:rgba(0,186,124,.12);--code:#16181c}
 @media (prefers-color-scheme:light){:root{--bg:#fff;--text:#0f1419;--muted:#536471;--line:#eff3f4;
 --hover:#f7f9f9;--code:#f7f9f9;--red-bg:rgba(244,33,46,.08);--green-bg:rgba(0,186,124,.1)}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .shell{display:flex;justify-content:center;gap:28px}
-.col{width:100%;min-width:0;max-width:600px;min-height:100vh;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.col{width:100%;min-width:0;max-width:860px;min-height:100vh;border-left:1px solid var(--line);border-right:1px solid var(--line)}
 .top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:28px;height:53px;padding:0 16px;
 background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);font-size:20px;font-weight:700}
 .top svg{width:20px;height:20px;fill:none;stroke:var(--text);stroke-width:2}
@@ -190,17 +235,17 @@ background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12p
 .name{font-weight:700;display:inline-flex;align-items:center;gap:2px}
 .handle{color:var(--muted)}
 .verified{width:18px;height:18px;fill:var(--blue)} .verified .tick{fill:#fff}
-.main .text{font-size:17px;line-height:1.5;margin-top:12px}
+.main .text{font-size:21px;line-height:1.5;margin-top:14px}
 .text p{margin:0 0 10px} .text p:last-child{margin:0}
 code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
 pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:12px 0 0;overflow-x:auto;white-space:pre}
 .changes{margin-top:14px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .change{padding:12px 14px} .change+.change{border-top:1px solid var(--line)}
-.what{color:var(--muted);font-size:13px;margin-bottom:8px}
+.what{color:var(--muted);font-size:15px;margin-bottom:8px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:8px;align-items:stretch}
 .side{border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
 .side .tag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.side .value{overflow-wrap:anywhere;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.side .value{overflow-wrap:anywhere;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
 .before{background:var(--red-bg)} .before .tag{color:var(--red)} .before .value{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
 .after{background:var(--green-bg)} .after .tag{color:var(--green)}
 .arrow{align-self:center;width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2}
@@ -218,20 +263,20 @@ pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--c
 .rail{position:relative}
 .reply:not(:last-of-type) .rail:after{content:"";position:absolute;left:19px;top:44px;bottom:-16px;width:2px;background:var(--line)}
 .reply:not(:last-of-type){border-bottom:none;padding-bottom:4px}
-.context{color:var(--muted);font-size:13px;font-weight:700;margin-bottom:2px}
+.context{color:var(--muted);font-size:15px;font-weight:700;margin-bottom:2px}
 .reply .text{margin-top:2px}
-.sidebar{flex:none;width:350px;padding-top:12px}
-.box{position:sticky;top:12px;border:1px solid var(--line);border-radius:16px;padding:12px 16px}
-.box h2{font-size:20px;margin:0 0 8px} .box ul{margin:0;padding:0;list-style:none}
-.box li{padding:6px 0;overflow-wrap:anywhere} .box a{color:var(--blue);text-decoration:none}
+.files{margin:8px 0 0;padding:0;list-style:none} .files li{padding:4px 0;overflow-wrap:anywhere}
+.files a{color:var(--blue);text-decoration:none}
 a{color:inherit}
-@media (max-width:1000px){.sidebar{display:none}}
-@media (max-width:520px){.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
+@media (max-width:520px){.main .text{font-size:18px}.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
 """
 
 
 def render(spec, output_directory):
     require_keys(spec, SPEC_KEYS, REQUIRED_SPEC_KEYS, "spec")
+    problems = plain_language_problems_in_spec(spec)
+    if problems:
+        raise SpecError("writing is not plain enough:\n  " + "\n  ".join(problems))
     author = spec.get("author", {"name": "Devin", "handle": "devin"})
     require_keys(author, {"name", "handle"}, {"name", "handle"}, "author")
     try:
@@ -245,15 +290,15 @@ def render(spec, output_directory):
         f'<div class="text">{paragraphs(spec["fixed"])}</div>'
         f'{changes_html(spec["changes"])}{media_html(spec.get("media"), output_directory)}'
         f'<div class="meta">{long_date} · Fix shipped</div>{actions_html()}</article>')
-    replies = thread_html(spec.get("thread", []), author, spec["issue"], short_date, output_directory)
+    replies = thread_html(spec.get("thread", []), author, spec["issue"], short_date, output_directory,
+                          spec.get("evidence") or [])
     return (
         f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{html.escape(spec["title"])}</title><style>{STYLE}</style></head><body>'
         f'<div class="shell"><main class="col"><header class="top">'
         f'<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Post</header>'
-        f'{main_post}<section class="thread">{replies}</section></main>'
-        f'{evidence_html(spec.get("evidence"), output_directory)}</div></body></html>\n')
+        f'{main_post}<section class="thread">{replies}</section></main></div></body></html>\n')
 
 
 def main():

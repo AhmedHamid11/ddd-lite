@@ -90,6 +90,32 @@ class TestXPage(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("non-empty list", result.stdout)
 
+    def test_long_sentence_fails(self):
+        self.spec["issue"] = " ".join(["word"] * 21) + "."
+        result, page = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("issue: 21-word sentence, max 20", result.stdout)
+        self.assertEqual(page, "")
+
+    def test_jargon_fails_with_plain_suggestion(self):
+        self.spec["thread"][0]["text"] = "Both deploys hit the API."
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('say "releases" instead of "deploys"', result.stdout)
+        self.assertIn('"API" is jargon', result.stdout)
+
+    def test_words_inside_code_marks_are_allowed(self):
+        self.spec["thread"][0]["text"] = "The `deploy` step passed."
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_evidence_is_last_post_not_sidebar(self):
+        result, page = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("sidebar", page)
+        self.assertIn("Files behind this", page)
+        self.assertGreater(page.index('<ul class="files"><li><a href="before.png"'), page.index("Files behind this"))
+
     def test_posted_record_lints(self):
         _, _ = self.render()
         record = {"mode": "x", "status": "posted", "page": os.path.join(self.folder.name, "x.html"),
