@@ -60,6 +60,9 @@ decide the work is done.
   fence, with nothing after it. Mid-turn, between tool calls, a one-line plain
   status update is fine; it never ends the turn. The schema lives in
   `PROTOCOL.md` as a ```json block.
+- Background helpers cannot talk to you, so the agent speaks for them: while a
+  helper runs it waits in chunks of at most 10 minutes and posts a one-line
+  update after each instead of ending the turn.
 - `lint.py` validates a reply before it is sent:
   `python3 lint.py reply <file>` checks required keys, closed status enums,
   line-length caps, and that `path` values exist on disk.
