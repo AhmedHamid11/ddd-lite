@@ -3,7 +3,7 @@
 ## 2026-12-14 — x pages: time as well as date
 
 The spec `date` is now `YYYY-MM-DD HH:MM` (24-hour). The main post shows it the
-way X does: "3:42 PM · Dec 14, 2026". A date without a time is refused with a
+way X does: "3:42 PM · Dec 14, 2026". Replies show "Dec 14, 3:42 PM". A date without a time is refused with a
 message that names the format.
 
 ## 2026-12-14 — x pages: plainer words, wider view

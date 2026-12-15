@@ -284,8 +284,9 @@ def render(spec, output_directory):
         posted_at = datetime.datetime.strptime(spec["date"], "%Y-%m-%d %H:%M")
     except (TypeError, ValueError):
         raise SpecError("date: expected YYYY-MM-DD HH:MM (24-hour time)")
-    short_date = f"{posted_at:%b} {posted_at.day}"
-    long_date = f"{posted_at.hour % 12 or 12}:{posted_at:%M %p} · {posted_at:%b} {posted_at.day}, {posted_at.year}"
+    clock_time = f"{posted_at.hour % 12 or 12}:{posted_at:%M %p}"
+    short_date = f"{posted_at:%b} {posted_at.day}, {clock_time}"
+    long_date = f"{clock_time} · {posted_at:%b} {posted_at.day}, {posted_at.year}"
     status_html = f' · <span class="status">{html.escape(spec["status"])}</span>' if spec.get("status") else ""
     main_post = (
         f'<article class="post main"><div class="head">{head_html(author)}</div>'

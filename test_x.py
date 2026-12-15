@@ -101,6 +101,8 @@ class TestXPage(unittest.TestCase):
         result, page = self.render()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('<div class="meta">3:42 PM · Dec 14, 2026</div>', page)
+        self.assertIn('@devin · Dec 14, 3:42 PM</span>', page)
+        self.assertNotIn('@devin · Dec 14</span>', page)
 
     def test_date_without_time_fails(self):
         self.spec["date"] = "2026-12-14"
