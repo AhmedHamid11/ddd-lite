@@ -20,6 +20,11 @@ The card shows the total once.
 - The card shows $1,193.85.
 - The export shows the same total.
 
+## Atoms
+
+- The card reads the new total.
+- The export reads the new total.
+
 ## Ripples
 
 """
@@ -112,6 +117,13 @@ class TestRippleAndBuild(LoopCase):
         os.makedirs(self.folder, exist_ok=True)
         open(os.path.join(self.folder, "spec.md"), "w").write("# Title\n\n## Outcome\n\nSomething.\n")
         self.refuses("missing '## Done looks like'", "ripple")
+
+    def test_spec_without_atoms_is_refused(self):
+        self.passes("start", "no", "Simple and clear.")
+        spec_without_atoms = SPEC_HEAD.replace("## Atoms\n\n- The card reads the new total.\n- The export reads the new total.\n\n", "")
+        os.makedirs(self.folder, exist_ok=True)
+        open(os.path.join(self.folder, "spec.md"), "w").write(spec_without_atoms + "None\n")
+        self.refuses("missing '## Atoms'", "ripple")
 
     def test_build_refused_before_any_ripple(self):
         self.passes("start", "no", "Simple and clear.")
