@@ -146,6 +146,43 @@ class TestXPage(unittest.TestCase):
         self.assertIn("the poster is always DDD", result.stdout)
         self.assertEqual(page, "")
 
+    def test_graph_says_not_recorded_without_ripples(self):
+        result, page = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("What changed and what it touches", page)
+        self.assertIn('<div class="node changed"><span class="tag">Changed</span>Total</div>', page)
+        self.assertIn('<span class="tag">Not recorded</span>', page)
+        self.assertNotIn("Nothing else is affected.", page)
+
+    def test_graph_says_clear_for_empty_ripples(self):
+        self.spec["ripples"] = []
+        result, page = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Nothing else is affected.", page)
+        self.assertNotIn('<span class="tag">Not recorded</span>', page)
+
+    def test_high_impact_ripples_come_first_and_are_marked(self):
+        self.spec["ripples"] = [{"what": "Old report", "impact": "low", "fix": "Left as is."},
+                                {"what": "Monthly export", "impact": "high", "fix": "Export reads the new total."}]
+        result, page = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('<div class="node high"><span class="tag">High impact</span>Monthly export</div>', page)
+        self.assertIn('<div class="ripple high">', page)
+        self.assertIn("<b>1 high impact</b>, 1 low impact.", page)
+        self.assertLess(page.index("Monthly export"), page.index("Old report"))
+
+    def test_ripple_with_other_impact_fails(self):
+        self.spec["ripples"] = [{"what": "a", "impact": "medium", "fix": "b"}]
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('expected "high" or "low"', result.stdout)
+
+    def test_ripple_text_must_be_plain(self):
+        self.spec["ripples"] = [{"what": "The API", "impact": "low", "fix": "None needed."}]
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('ripples[0].what: "API" is jargon', result.stdout)
+
 
 class TestIndex(unittest.TestCase):
     def setUp(self):

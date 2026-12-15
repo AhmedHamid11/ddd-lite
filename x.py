@@ -12,10 +12,12 @@ import urllib.parse
 POSTER = {"name": "DDD", "handle": "ddd"}
 INDEX_PAGE_SIZE = 25
 DEFAULT_DDD_HOME = os.path.join(os.path.expanduser("~"), "Documents", "ddd")
-SPEC_KEYS = {"title", "date", "status", "fixed", "changes", "media", "issue", "thread", "evidence"}
+SPEC_KEYS = {"title", "date", "status", "fixed", "changes", "media", "issue", "thread", "evidence", "ripples"}
 REQUIRED_SPEC_KEYS = {"title", "date", "fixed", "changes", "issue"}
 IMAGE_KEYS = {"src", "alt", "crop"}
 THREAD_KEYS = {"label", "text", "image", "code"}
+RIPPLE_KEYS = {"what", "impact", "fix"}
+IMPACT_ORDER = {"high": 0, "low": 1}
 
 
 MAX_WORDS_PER_SENTENCE = 20
@@ -58,6 +60,9 @@ def plain_language_problems_in_spec(spec):
     for index, post in enumerate(spec.get("thread") or []):
         if isinstance(post, dict):
             texts += [(f"thread[{index}].text", post.get("text", "")), (f"thread[{index}].label", post.get("label", ""))]
+    for index, ripple in enumerate(spec.get("ripples") or []):
+        if isinstance(ripple, dict):
+            texts += [(f"ripples[{index}].what", ripple.get("what", "")), (f"ripples[{index}].fix", ripple.get("fix", ""))]
     problems = []
     for where, text in texts:
         if isinstance(text, str):
@@ -192,6 +197,69 @@ def evidence_list_html(evidence, output_directory):
     return f'<ul class="files">{"".join(items)}</ul>'
 
 
+def ripples_by_impact(ripples):
+    if ripples is None:
+        return None
+    if not isinstance(ripples, list):
+        raise SpecError("ripples: expected a list")
+    for index, ripple in enumerate(ripples):
+        require_keys(ripple, RIPPLE_KEYS, RIPPLE_KEYS, f"ripples[{index}]")
+        if ripple["impact"] not in IMPACT_ORDER:
+            raise SpecError(f'ripples[{index}].impact: expected "high" or "low"')
+    return sorted(ripples, key=lambda ripple: IMPACT_ORDER[ripple["impact"]])
+
+
+def map_node_html(kind, tag, text):
+    return f'<div class="node {kind}"><span class="tag">{tag}</span>{inline_markup(text)}</div>'
+
+
+def change_map_html(title, changes, ripples):
+    changed = "".join(map_node_html("changed", "Changed", change["what"]) for change in changes)
+    if ripples is None:
+        touched = map_node_html("unknown", "Not recorded", "No check of what else this touches was recorded.")
+    elif not ripples:
+        touched = map_node_html("clear", "Clear", "Nothing else is affected.")
+    else:
+        touched = "".join(map_node_html(ripple["impact"], f'{ripple["impact"].capitalize()} impact', ripple["what"])
+                          for ripple in ripples)
+    return (f'<div class="map"><div class="map-side map-left">{changed}</div>'
+            f'<div class="map-hub">{html.escape(title)}</div>'
+            f'<div class="map-side map-right">{touched}</div></div>')
+
+
+def ripple_list_html(ripples):
+    if not ripples:
+        return ""
+    rows = "".join(
+        f'<div class="ripple {ripple["impact"]}"><span class="tag">{ripple["impact"].capitalize()} impact</span>'
+        f'<div class="ripple-what">{inline_markup(ripple["what"])}</div>'
+        f'<div class="ripple-fix">{inline_markup(ripple["fix"])}</div></div>' for ripple in ripples)
+    return f'<div class="ripples">{rows}</div>'
+
+
+def ripple_summary_html(ripples):
+    if not ripples:
+        return ""
+    high_count = sum(1 for ripple in ripples if ripple["impact"] == "high")
+    low_count = len(ripples) - high_count
+    return f"<p><b>{high_count} high impact</b>, {low_count} low impact. High ones come first.</p>"
+
+
+def map_post_html(title, changes, ripples, author, short_date):
+    body = ("<p>Left is what changed. Right is what else it touches.</p>"
+            f"{ripple_summary_html(ripples)}{change_map_html(title, changes, ripples)}{ripple_list_html(ripples)}")
+    return reply_html("What changed and what it touches", body, author, short_date)
+
+
+def reply_html(label, body, author, short_date):
+    return (f'<article class="post reply"><div class="rail"><div class="avatar">'
+            f'{html.escape(author["name"][:1].upper())}</div></div><div class="content">'
+            f'{context_html(label)}'
+            f'<div class="who"><span class="name">{html.escape(author["name"])}</span>'
+            f'<span class="handle">@{html.escape(author["handle"])} · {short_date}</span></div>'
+            f'<div class="text">{body}</div>{actions_html()}</div></article>')
+
+
 def thread_html(thread, author, issue, short_date, output_directory, evidence):
     if not isinstance(thread, list):
         raise SpecError("thread: expected a list")
@@ -209,13 +277,7 @@ def thread_html(thread, author, issue, short_date, output_directory, evidence):
             body += f'<pre>{html.escape(post["code"])}</pre>'
         if index == len(posts) - 1 and evidence:
             body += evidence_list_html(evidence, output_directory)
-        rendered.append(
-            f'<article class="post reply"><div class="rail"><div class="avatar">'
-            f'{html.escape(author["name"][:1].upper())}</div></div><div class="content">'
-            f'{context_html(post.get("label", ""))}'
-            f'<div class="who"><span class="name">{html.escape(author["name"])}</span>'
-            f'<span class="handle">@{html.escape(author["handle"])} · {short_date}</span></div>'
-            f'<div class="text">{body}</div>{actions_html()}</div></article>')
+        rendered.append(reply_html(post.get("label", ""), body, author, short_date))
     return "".join(rendered)
 
 
@@ -279,7 +341,25 @@ a{color:inherit}
 [hidden]{display:none!important}
 .banner{position:sticky;top:60px;z-index:3;margin:8px auto;width:max-content;max-width:90%;padding:10px 18px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .post.new{box-shadow:inset 4px 0 0 var(--blue)}
-@media (max-width:520px){.main .text{font-size:18px}.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
+.map{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;margin-top:10px}
+.map-side{display:flex;flex-direction:column;gap:8px}
+.map{--wire:color-mix(in srgb,var(--muted) 55%,transparent)}
+.map-left{border-right:2px solid var(--wire)} .map-right{border-left:2px solid var(--wire)}
+.node{position:relative;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.map-left .node{margin-right:18px} .map-right .node{margin-left:18px}
+.map-left .node:after,.map-right .node:before,.map-hub:before,.map-hub:after{content:"";position:absolute;top:50%;width:19px;height:2px;background:var(--wire)}
+.map-left .node:after{left:100%} .map-right .node:before{right:100%}
+.map-hub{position:relative;margin:0 18px;max-width:170px;padding:10px 12px;border-radius:12px;background:var(--blue);color:#fff;font-size:15px;font-weight:700;text-align:center}
+.map-hub:before{right:100%} .map-hub:after{left:100%}
+.node .tag,.ripple .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.node.changed{background:var(--green-bg)} .node.changed .tag,.node.clear .tag{color:var(--green)}
+.node.high,.ripple.high{background:var(--red-bg);border-color:var(--red)} .node.high .tag,.ripple.high .tag{color:var(--red)}
+.ripples{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.ripple{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.ripple-what{font-weight:600} .ripple-fix{color:var(--muted);font-size:15px}
+@media (max-width:520px){.main .text{font-size:18px}.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}
+.map{grid-template-columns:1fr;gap:8px}.map-left,.map-right{border:none}.map .node{margin:0}.map-hub{margin:0;max-width:none}
+.map .node:before,.map .node:after,.map-hub:before,.map-hub:after{display:none}}
 """
 
 
@@ -312,8 +392,10 @@ def render(spec, output_directory, back_href=None):
         f'<div class="text">{paragraphs(spec["fixed"])}</div>'
         f'{changes_html(spec["changes"])}{media_html(spec.get("media"), output_directory)}'
         f'<div class="meta">{long_date}{status_html}</div>{actions_html()}</article>')
-    replies = thread_html(spec.get("thread", []), author, spec["issue"], short_date, output_directory,
-                          spec.get("evidence") or [])
+    ripples = ripples_by_impact(spec.get("ripples"))
+    replies = (map_post_html(spec["title"], spec["changes"], ripples, author, short_date)
+               + thread_html(spec.get("thread", []), author, spec["issue"], short_date, output_directory,
+                             spec.get("evidence") or []))
     return (
         f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'

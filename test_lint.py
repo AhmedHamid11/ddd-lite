@@ -27,13 +27,39 @@ def write_reply(record, fence="```json"):
     return f.name
 
 
-def make_page(name="x.html", with_spec=True):
+def make_page(name="x.html", with_spec=True, page_spec=None):
     folder = tempfile.mkdtemp()
     page = os.path.join(folder, name)
     open(page, "w").write("<html></html>")
     if with_spec:
-        open(os.path.join(folder, "x-spec.json"), "w").write("{}")
+        if page_spec is None:
+            page_spec = {"thread": [{"text": "It ran.", "code": "ok"}]}
+        open(os.path.join(folder, "x-spec.json"), "w").write(json.dumps(page_spec))
     return page
+
+
+def write_spec(text):
+    f = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
+    f.write(text)
+    f.close()
+    return f.name
+
+
+GOOD_SPEC = """# Title
+
+## Outcome
+
+The card shows the total once.
+
+## Done looks like
+
+- The card shows $1,193.85.
+
+## Ripples
+
+- high | The export reads the same total | Export uses the new total
+- low | One test names the old total | Update the test
+"""
 
 
 class TestReply(unittest.TestCase):
@@ -41,17 +67,50 @@ class TestReply(unittest.TestCase):
         rec = {"mode": "loop", "status": "ready", "outcome": "done",
                "rounds": ["one"], "changed": ["lint.py"],
                "claims": [{"claim": "ported", "evidence": LINT}],
-               "ripple_fixed": [], "pr": "none", "approve": "ok?",
-               "page": make_page()}
+               "ripples": [{"case": "export reads the total", "impact": "high", "fix": "export updated"}],
+               "pr": "none", "approve": "ok?", "page": make_page()}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
         self.assertEqual(r.returncode, 0)
+
+    def test_record_over_3000_chars_fails(self):
+        rec = {"mode": "loop", "status": "answering", "answer": ["x" * 150] * 20}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("record >3000 chars", r.stdout)
+        rec["answer"] = ["x" * 150] * 15
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+
+    def test_ripple_needs_high_or_low_impact(self):
+        rec = {"mode": "ripple", "status": "mapped", "change": "x",
+               "hits": [{"case": "a", "impact": "medium", "fix": "b"}], "checked": []}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("medium not in high,low", r.stdout)
+        del rec["hits"][0]["impact"]
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("impact", r.stdout)
+
+    def test_page_with_no_picture_or_output_fails(self):
+        rec = {"mode": "x", "status": "posted", "fixed": "f", "before": "b", "after": "a",
+               "page": make_page(page_spec={"thread": [{"text": "Trust me."}]})}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no picture and no real output", r.stdout)
+
+    def test_page_with_a_picture_passes(self):
+        rec = {"mode": "x", "status": "posted", "fixed": "f", "before": "b", "after": "a",
+               "page": make_page(page_spec={"thread": [{"text": "See.", "image": {"src": "a.png", "alt": "a"}}]})}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
 
     def test_proof_without_page_fails(self):
         rec = {"mode": "loop", "status": "ready", "outcome": "done",
                "rounds": ["one"], "changed": ["lint.py"],
                "claims": [{"claim": "ported", "evidence": LINT}],
-               "ripple_fixed": [], "pr": "none", "approve": "ok?"}
+               "ripples": [], "pr": "none", "approve": "ok?"}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("top-level keys", r.stdout)
@@ -81,9 +140,10 @@ class TestReply(unittest.TestCase):
 
     def test_ripple_mapped_ok(self):
         rec = {"mode": "ripple", "status": "mapped", "change": "x",
-               "hits": [{"case": "a", "fix": "b"}], "checked": ["c"]}
+               "hits": [{"case": "a", "impact": "low", "fix": "b"}], "checked": ["c"]}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+
 
     def test_answering_list_ok(self):
         rec = {"mode": "loop", "status": "answering",
@@ -125,7 +185,7 @@ class TestReply(unittest.TestCase):
         rec = {"mode": "loop", "status": "ready", "outcome": "d",
                "rounds": ["1"], "changed": [],
                "claims": [{"claim": "c", "evidence": "/no/such/file"}],
-               "ripple_fixed": [], "pr": "n", "approve": "a", "page": make_page()}
+               "ripples": [], "pr": "n", "approve": "a", "page": make_page()}
         path = write_reply(rec)
         r = run_lint("reply", path)
         self.assertEqual(r.returncode, 1)
@@ -140,6 +200,28 @@ class TestReply(unittest.TestCase):
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("not in", r.stdout)
+
+
+class TestSpec(unittest.TestCase):
+    def test_good_spec_ok(self):
+        r = run_lint("spec", write_spec(GOOD_SPEC))
+        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+
+    def test_ripples_none_ok(self):
+        r = run_lint("spec", write_spec(GOOD_SPEC.split("## Ripples")[0] + "## Ripples\n\nNone\n"))
+        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+
+    def test_missing_outcome_done_and_ripples_fail(self):
+        r = run_lint("spec", write_spec("# Title\n\n## Outcome\n\n## Done looks like\n\nSoon.\n"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("missing '## Outcome'", r.stdout)
+        self.assertIn("missing '## Done looks like'", r.stdout)
+        self.assertIn("missing '## Ripples'", r.stdout)
+
+    def test_ripple_line_without_impact_fails(self):
+        r = run_lint("spec", write_spec(GOOD_SPEC + "- The export breaks\n"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("bad ripple line", r.stdout)
 
 
 class TestRetro(unittest.TestCase):

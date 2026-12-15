@@ -19,7 +19,8 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
       "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
       "ready": { "outcome": "line", "rounds": ["line"], "changed": ["line"],
                  "claims": [{ "claim": "line", "evidence": "path" }],
-                 "ripple_fixed": ["line"], "pr": "line", "approve": "line", "page": "page" },
+                 "ripples": [{ "case": "line", "impact": ["enum", "high", "low"], "fix": "line" }],
+                 "pr": "line", "approve": "line", "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
@@ -44,7 +45,8 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
       "answering": { "answer": ["line"] }
     },
     "ripple": {
-      "mapped": { "change": "line", "hits": [{ "case": "line", "fix": "line" }],
+      "mapped": { "change": "line",
+                  "hits": [{ "case": "line", "impact": ["enum", "high", "low"], "fix": "line" }],
                   "checked": ["line"] },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
@@ -92,16 +94,17 @@ Every record starts with `"mode"` and `"status"`; the variant's fields complete 
 
 ## the loop
 
-`/ddd:loop` runs this cycle without pausing:
+`/ddd:loop` hands the work to you. The user stays out of it except at the stops below. No build starts until the outcome and what done looks like are written down.
 
-1. **Grill** — find every question only the user can answer. Ask them all at once in one `questioning` record, at the start. Decide everything else yourself.
-2. **Build** — make the change.
-3. **Verify** — run the checks and exercise the real user path. Save evidence to files.
-4. **Ripple** — map what else the change touches. Each real problem found is a hit.
-5. **Hits go back to grill.** Decide the fix yourself unless it needs the user (rule 5). Rebuild, re-verify, re-ripple. Repeat until ripple has no hits.
-6. **Reverify** — rerun every claim fresh, collect the evidence, build the proof page (rule 12), and send one `ready` record. `approve` asks for the production deploy in one plain sentence.
+1. **Grill** — stop and ask. Send one `questioning` record with every question whose answer changes the outcome, each with your recommendation. Skip this stop only when the request already states the outcome and what done looks like.
+2. **Ripple your recommendations** — whenever you go with your own recommendation (the user said to, or a new question came up mid-loop), ripple that choice first. A serious decision (rule 5) goes back to the user. Anything else: take the recommendation and move on.
+3. **Spec** — write the spec (see "spec") and lint it. It carries the outcome, what done looks like, the decisions made for the user, and the ripples.
+4. **Ripple the spec** — map what else the spec touches. Each hit gets an impact, `high` or `low` (rule 7). A hit with a clear simple fix: put the fix in the spec and ripple again. A hit with no clear fix, or a serious decision: back to the user. Repeat spec → ripple until a ripple adds nothing new.
+5. **Build** — make the change the spec describes. Take the lazy path: the simplest change that keeps code quality high.
+6. **Verify** — once, after the build. Run the checks and exercise the real user path end to end, taking pictures as you go. If the build went beyond the spec, update the spec and ripple the difference first. A failed check goes back to build. Then build the proof page (rule 12).
+7. **Ready** — send one `ready` record. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence.
 
-The loop has two stops: the grill questions at the start, and `ready` at the end. Nothing else pauses it.
+The loop stops only for: the grill questions, a serious decision, and `ready`. It never runs retro; the user runs `/ddd:retro` when they decide the work is done.
 
 ## rules
 
@@ -109,14 +112,25 @@ The loop has two stops: the grill questions at the start, and `ready` at the end
 2. Reproduce through the real user path before theorizing.
 3. Prefer a structural fix over more prose.
 4. A standalone mode (`/ddd:grill`, `:ripple`, `:verify`, …) runs that one step and stops.
-5. Stop mid-loop only for: destructive or irreversible actions, writing data to production, client-facing events (outbound emails, customer notifications), or a real design fork that grill did not settle. Use `blocked` for these. Never use it to ask permission for a reversible step inside the task.
+5. Stop mid-loop only for a serious decision: destructive or irreversible actions, writing data to production, client-facing events (outbound emails, customer notifications), a change that replaces how a process works for the people who use it, or a ripple hit with no clear simple fix. Use `blocked` for these. Adding a check or a small step to an existing process (a speed bump) is not serious: decide it, and show it on the page. Never use `blocked` to ask permission for a reversible step inside the task.
 6. Production deploy waits for the user's approval of `ready`. Approval covers everything listed in that record — deploy it all without asking again. If the user says "deploy everything", that is the approval.
-7. Ripple reports hits only. Areas checked and found clean go in `checked`, one short line each, with no explanation. Never list a case just to prove it is fine.
+7. Ripple reports hits only, each with an impact. `high`: it changes what someone sees or does, touches their data, or is hard to undo. `low`: it stays contained and the fix is simple. Areas checked and found clean go in `checked`, one short line each, with no explanation. Never list a case just to prove it is fine.
 8. Plain language. Every line must make sense to a non-technical reader. Name things by what they do, not by internal labels. If a label is unavoidable ("card 2", a ticket number), define it the first time it appears.
 9. Build opens a PR unless the user forbids it or the repo has no remote; then `pr` says why.
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
 11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd/reference-library.md`, checks the format, and undoes the write if the check fails.
-12. Proof is always a page. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. A proof record without a page fails lint.
+12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output.
+
+## spec
+
+The spec is `<thread folder>/spec.md` (thread folder: see "x"). Check it with `python3 <root>/lint.py spec <spec>` before any build. It has these sections:
+
+- `## Outcome` — what the user gets, in plain words.
+- `## Done looks like` — one `- ` line for each thing that must be true when the work is done. Each line must be checkable.
+- `## Decisions` — one `- ` line for each choice made for the user, with what its ripple found.
+- `## Ripples` — one line for each hit: `- high | what it touches | fix` or `- low | what it touches | fix`. Write `None` when a ripple found nothing.
+
+Standalone `/ddd:grill` asks its questions, writes this spec, and stops with `spec_ready`.
 
 ## retro
 
@@ -128,9 +142,10 @@ Look back over the session: what slowed or misled the work, and why. Each cause 
 
 1. Gather the facts from the session and its evidence: what was fixed, what it looked like before, what it looks like now, and what was wrong.
 2. Thread folder: `<home>/threads/<date>-<short-name>/` (`<short-name>` is lowercase letters, digits, and dashes). Create it, copy in the screenshots and evidence files, then write `<thread folder>/x-spec.json`:
-   `title`, `date` (YYYY-MM-DD), optional `status` (where the fix stands, e.g. "Live" or "Waiting for your approval"; never claim live unless it is), `fixed` (the main post: what changed, in plain words), `changes` (list of `what`/`before`/`after` — the exact old and new values), `issue` (what was wrong and why), optional `media` (`before` and `after` screenshots: `src`, `alt`, optional `crop` [x, y, width, height] in source pixels around the part that changed), optional `thread` (follow-up posts: `text`, optional `label`, `image`, `code`), optional `evidence` (file list for the last post). Paths are relative to the thread folder. `**bold**` and `` `code` `` work in text. The poster is always DDD; do not write an `author` key.
+   `title`, `date` (YYYY-MM-DD), optional `status` (where the fix stands, e.g. "Live" or "Waiting for your approval"; never claim live unless it is), `fixed` (the main post: what changed, in plain words), `changes` (list of `what`/`before`/`after` — the exact old and new values), `issue` (what was wrong and why), optional `media` (`before` and `after` screenshots: `src`, `alt`, optional `crop` [x, y, width, height] in source pixels around the part that changed), optional `thread` (follow-up posts: `text`, optional `label`, `image`, `code`), optional `evidence` (file list for the last post), `ripples` (list of `what`/`impact`/`fix`, impact `high` or `low`; write `[]` when a ripple found nothing, and leave the key out only when no ripple ran). Paths are relative to the thread folder. `**bold**` and `` `code` `` work in text. The poster is always DDD; do not write an `author` key.
+   The page draws its own graph from `changes` and `ripples`: what changed on the left, what it touches on the right, high impact in red and listed first.
    Write it the plainest way you can, for someone who never saw the code: short sentences, everyday words, say what the person sees on screen and what it means for them. No code names, field names, or ids outside `code` and `` `code` `` marks.
-   Proof pages: each claim becomes a `changes` row — `what` is the claim, `before` is how it was before the fix (or "Not tested before" for a new check), `after` is how it is now.
+   Proof pages: each claim becomes a `changes` row — `what` is the claim, `before` is how it was before the fix (or "Not tested before" for a new check), `after` is how it is now. Show it working: `media` and `thread` images are pictures taken along the real user path, start to finish; with nothing on screen, put the real output in a `code` post. In the loop, copy the spec's ripples into `ripples`, add a post labelled "Decisions made for you" that lists each one, and add `spec.md` to `evidence`.
 3. Run `python3 <root>/x.py <thread folder>/x-spec.json <thread folder>/x.html`. Fix every error it prints. It rejects sentences over 20 words and jargon words, and names the plain word to use instead. Each write also refreshes `<home>/index.html`, the one page that lists every thread; the user refreshes it to see new ones.
 4. Screenshot the page and look at it: the before and after must be readable without scrolling past the first post. Reply with one `posted` record, `page` set to the `x.html` path.
 

@@ -1,6 +1,6 @@
 # ddd
 
-A tiny workflow harness for Devin: grill, build, verify, ripple, reverify — one loop, typed replies.
+A tiny workflow harness for Devin: grill, spec, ripple, build, verify — one loop, typed replies.
 
 ## Install
 
@@ -20,7 +20,7 @@ Requires python3 and git. No Nushell.
 
 | Command | Purpose |
 |---------|---------|
-| `/ddd:loop` | full loop: grill, build, verify, ripple until clean, then reverify with proof and ask for prod approval |
+| `/ddd:loop` | full loop: grill for the outcome, ripple the spec until clean, build, verify once with a picture page, ask for prod approval |
 | `/ddd:grill` | ask all questions only the user can answer, then write the spec |
 | `/ddd:build` | implement, run checks, open a PR with evidence |
 | `/ddd:verify` | run checks and the real user path, report claims with evidence files |
@@ -35,10 +35,19 @@ Requires python3 and git. No Nushell.
 
 ## The loop
 
-`loop` runs grill → build → verify → ripple without pausing. Ripple hits go back
-to grill and the cycle repeats until ripple is clean; then reverify reruns every
-claim and sends one `ready` record that asks for the production deploy. The loop
-has two stops: the grill questions at the start, and `ready` at the end.
+`loop` opens by grilling you for the outcome and what done looks like, unless
+the request already states both. It then writes a spec and ripples it: a hit with
+a clear simple fix goes into the spec and the spec is rippled again, until a
+ripple adds nothing new. Every recommendation the loop adopts is rippled first.
+Then it builds, verifies once, and sends one `ready` record with a page that
+shows pictures of the thing working, a graph of what changed, and each ripple
+marked high or low impact.
+
+The loop stops only for the grill questions, a serious decision, and `ready`. A
+serious decision replaces how a process works, cannot be undone, or is a ripple
+hit with no clear simple fix. Adding a check or a small step is decided for you
+and shown on the page. The loop never runs retro; you run `/ddd:retro` when you
+decide the work is done.
 
 ## How it runs
 
@@ -47,6 +56,8 @@ has two stops: the grill questions at the start, and `ready` at the end.
 - `lint.py` validates a reply before it is sent:
   `python3 lint.py reply <file>` checks required keys, closed status enums,
   line-length caps, and that `path` values exist on disk.
+  `lint.py spec <file>` rejects a spec with no outcome, no done list, or no
+  ripples section;
   `lint.py reflib <file>` enforces the reference-library format;
   `lint.py diff <file>` rejects added comments and custom fields without a
   domain prefix.
@@ -55,7 +66,10 @@ has two stops: the grill questions at the start, and `ready` at the end.
   undoes the write if the format check fails.
 - Proof is always a page. Every mode that shows proof (verify, reverify, build,
   diagnose, and loop's `ready`) builds an X-style page with `/ddd:x` and names it
-  in its `page` field. `lint.py` rejects a proof record without one.
+  in its `page` field. `lint.py` rejects a proof record without one, or whose
+  page has no picture and no real output.
+- Every page draws a graph from its own data: what changed on the left, what it
+  touches on the right. High impact ripples are red and listed first.
 - `x.py <spec.json> <out.html>` renders the X-style page; it rejects unknown
   keys, missing images, crop boxes outside the image, sentences over 20 words,
   jargon words (it names the plain word to use), and any `author` key — the poster

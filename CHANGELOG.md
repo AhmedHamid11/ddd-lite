@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.4.0: grill first, ripple the spec, prove with pictures
+
+The loop changed shape. It opens by grilling for the outcome and what done looks
+like, unless the request already states both. It writes a spec to
+`<thread folder>/spec.md`, ripples it, folds clear fixes back in, and ripples
+again until nothing new turns up. Every recommendation it adopts is rippled
+first. Then it builds, verifies once, and sends `ready`. The post-build ripple
+and the second fresh rerun are gone from the loop; `/ddd:reverify` still runs on
+its own. The loop never runs retro.
+
+The loop stops mid-way only for a serious decision: one that replaces how a
+process works, cannot be undone, or is a ripple hit with no clear simple fix.
+Adding a check or a small step is decided and shown on the page.
+
+Ripple hits now carry `impact`, `high` or `low`. The `ready` record's
+`ripple_fixed` list became `ripples`, a list of `case`/`impact`/`fix`.
+
+Every x page draws a graph: what changed on the left, what it touches on the
+right, high impact in red and first. A page with no `ripples` key says the
+check was not recorded; an empty list says nothing else is affected.
+
+New `lint.py spec <file>` rejects a spec with no outcome, no done list, or no
+ripples section. `lint.py reply` rejects a proof record whose page has no
+picture and no real output.
+
 ## 2026-12-15 — ddd 2.3.0: one short name, proof as pages, central index
 
 The plugin is now `ddd`: commands are `/ddd:<mode>` (was `/ddd-lite:<mode>`).

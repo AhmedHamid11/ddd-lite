@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""ddd linter. Subcommands: reply <file> [--no-paths] | reflib <file> | diff <file>."""
+"""ddd linter. Subcommands: reply <file> [--no-paths] | spec <file> | reflib <file> | diff <file>."""
 import json
 import os
 import re
 import sys
 
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
+MAX_RECORD_CHARS = 3000
 
 
 def schema():
@@ -18,6 +19,18 @@ def schema():
             break
         body.append(l)
     return json.loads("\n".join(body))["modes"]
+
+
+def page_shows_it_working(page_spec_path):
+    try:
+        with open(page_spec_path) as page_spec_file:
+            page_spec = json.load(page_spec_file)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(page_spec, dict):
+        return False
+    posts = [post for post in page_spec.get("thread") or [] if isinstance(post, dict)]
+    return bool(page_spec.get("media")) or any("image" in post or "code" in post for post in posts)
 
 
 def type_name(t):
@@ -49,8 +62,11 @@ def check(value, t, loc, no_paths):
             return []
         if not os.path.exists(value):
             return [f"{loc}: page does not exist: {value}"]
-        if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(value)), "x-spec.json")):
+        page_spec_path = os.path.join(os.path.dirname(os.path.abspath(value)), "x-spec.json")
+        if not os.path.exists(page_spec_path):
             return [f"{loc}: no x-spec.json beside the page; build it with the x steps"]
+        if not page_shows_it_working(page_spec_path):
+            return [f"{loc}: page has no picture and no real output; show it working end to end"]
         return []
     if kind == "url":
         if isinstance(value, str) and re.match(r"^https?://", value):
@@ -113,8 +129,8 @@ def main_reply(file, no_paths):
             errors = []
             for k, t in variant.items():
                 errors += check(reply[k], t, k, no_paths)
-            if len(json.dumps(reply, separators=(",", ":"))) > 2000:
-                errors.append("record >2000 chars: too verbose")
+            if len(json.dumps(reply, separators=(",", ":"))) > MAX_RECORD_CHARS:
+                errors.append(f"record >{MAX_RECORD_CHARS} chars: too verbose")
     except ValueError as e:
         errors = [str(e)]
     if errors:
@@ -157,6 +173,37 @@ def reflib_errors(file):
     return errors
 
 
+def spec_errors(file):
+    sections = {}
+    current = None
+    for line in open(file).read().splitlines():
+        heading = re.match(r"^## (.+?)\s*$", line)
+        if heading:
+            current = heading.group(1).lower()
+            sections[current] = []
+        elif current is not None and line.strip():
+            sections[current].append(line.strip())
+    errors = []
+    if not sections.get("outcome"):
+        errors.append("missing '## Outcome' with at least one line: say what the user gets")
+    if not any(line.startswith("- ") for line in sections.get("done looks like", [])):
+        errors.append("missing '## Done looks like' with at least one '- ' line: say how to tell it is done")
+    if not sections.get("ripples"):
+        errors.append("missing '## Ripples': list what else this touches, or write 'None'")
+    for line in sections.get("ripples", []):
+        if line.lower() != "none" and not re.match(r"^- (high|low) \| .+ \| .+$", line):
+            errors.append(f"bad ripple line, want '- high|low | what it touches | fix': {line[:71]}")
+    return errors
+
+
+def main_spec(file):
+    errors = spec_errors(file)
+    if errors:
+        print("\n".join(errors))
+        sys.exit(1)
+    print("ok")
+
+
 def main_reflib(file):
     errors = reflib_errors(file)
     if errors:
@@ -190,8 +237,10 @@ def main():
         main_reflib(args[1])
     elif len(args) == 2 and args[0] == "diff":
         main_diff(args[1])
+    elif len(args) == 2 and args[0] == "spec":
+        main_spec(args[1])
     else:
-        print("usage: lint.py reply <file> [--no-paths] | reflib <file> | diff <file>")
+        print("usage: lint.py reply <file> [--no-paths] | spec <file> | reflib <file> | diff <file>")
         sys.exit(2)
 
 
