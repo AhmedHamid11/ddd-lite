@@ -22,7 +22,7 @@ Requires python3 and git. No Nushell.
 |---------|---------|
 | `/ddd:loop` | full loop: grill itself when needed, ripple until clean, ask you only on serious decisions, build, verify once with a picture page, ask for prod approval |
 | `/ddd:grill` | decide if a grill is needed, answer its questions with rippled recommendations, ask the user only on serious decisions, then write the spec |
-| `/ddd:build` | implement, run checks, open a PR with evidence |
+| `/ddd:build` | implement, run checks, open one PR per atom with evidence |
 | `/ddd:verify` | run checks and the real user path, report claims with evidence files |
 | `/ddd:ripple` | map what else a change touches; report only real problems |
 | `/ddd:reverify` | rerun every claim fresh, show all proof, ask for prod approval |
@@ -41,6 +41,9 @@ ripples each recommendation. A safe one is adopted without asking you; only a
 serious decision comes to you. It then writes a spec and ripples it: a hit with a
 clear simple fix goes into the spec and the spec is rippled again, until a ripple
 adds nothing new.
+The spec breaks the change into atoms: the smallest parts, each one you could
+undo on its own. Build ships one PR per atom, one commit each; an atom that
+needs an earlier one stacks on its branch and its PR targets it.
 Then it builds, verifies once, and sends one `ready` record with a page that
 shows pictures of the thing working, a graph of what changed, and each ripple
 marked high or low impact.
