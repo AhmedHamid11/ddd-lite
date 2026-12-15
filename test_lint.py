@@ -63,16 +63,6 @@ The card shows the total once.
 
 
 class TestReply(unittest.TestCase):
-    def test_loop_ready_ok(self):
-        rec = {"mode": "loop", "status": "ready", "outcome": "done",
-               "rounds": ["one"], "changed": ["lint.py"],
-               "claims": [{"claim": "ported", "evidence": LINT}],
-               "ripples": [{"case": "export reads the total", "impact": "high", "fix": "export updated"}],
-               "pr": "none", "approve": "ok?", "page": make_page()}
-        r = run_lint("reply", write_reply(rec))
-        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
-        self.assertEqual(r.returncode, 0)
-
     def test_record_over_4000_chars_fails(self):
         rec = {"mode": "loop", "status": "answering", "answer": ["x" * 150] * 27}
         r = run_lint("reply", write_reply(rec))

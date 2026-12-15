@@ -96,15 +96,18 @@ Every record starts with `"mode"` and `"status"`; the variant's fields complete 
 
 `/ddd:loop` hands the work to you. The user stays out of it except at the stops below. No build starts until the outcome and what done looks like are written down.
 
-1. **Grill** — stop and ask. Send one `questioning` record with every question whose answer changes the outcome, each with your recommendation. Skip this stop only when the request already states the outcome and what done looks like.
-2. **Ripple your recommendations** — whenever you go with your own recommendation (the user said to, or a new question came up mid-loop), ripple that choice first. A serious decision (rule 5) goes back to the user. Anything else: take the recommendation and move on.
-3. **Spec** — write the spec (see "spec") and lint it. It carries the outcome, what done looks like, the decisions made for the user, and the ripples.
-4. **Ripple the spec** — map what else the spec touches. Each hit gets an impact, `high` or `low` (rule 7). A hit with a clear simple fix: put the fix in the spec and ripple again. A hit with no clear fix, or a serious decision: back to the user. Repeat spec → ripple until a ripple adds nothing new.
-5. **Build** — make the change the spec describes. Take the lazy path: the simplest change that keeps code quality high.
-6. **Verify** — once, after the build. Run the checks and exercise the real user path end to end, taking pictures as you go. If the build went beyond the spec, update the spec and ripple the difference first. A failed check goes back to build. Then build the proof page (rule 12).
-7. **Ready** — send one `ready` record. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence.
+Every step is recorded with `python3 <root>/loop.py <step> <thread folder> ...` (thread folder: see "x"). It keeps the record in `<thread folder>/loop.json` and refuses a step taken out of order: it prints why and exits 1. A refusal is not a stop; do what it says and run the step again.
 
-The loop stops only for: the grill questions, a serious decision, and `ready`. It never runs retro; the user runs `/ddd:retro` when they decide the work is done.
+1. **Decide if a grill is needed** — it is needed when the request leaves open any question whose answer changes the outcome or what done looks like. A simple, clear request skips the grill and goes straight to the spec. Record it: `loop.py start <folder> yes|no "<why>"`.
+2. **Grill yourself** — list every open question and write your recommendation for each. Do not ask the user yet. Record each: `loop.py question <folder> "<question>" "<recommendation>"`.
+3. **Ripple each recommendation** — when it is safe to go ahead, adopt it and move on; the user is not asked. Only a serious decision (rule 5) goes to the user: send the serious ones together in one `questioning` record, each with your recommendation. A new question that comes up later in the loop is handled the same way. Record each verdict: `loop.py answer <folder> <number> safe|serious "<what the ripple found>"`, and each call the user makes: `loop.py decide <folder> <number> "<their call>"`.
+4. **Spec** — write the spec (see "spec") and lint it. It carries the outcome, what done looks like, the decisions made for the user, and the ripples.
+5. **Ripple the spec** — map what else the spec touches. Each hit gets an impact, `high` or `low` (rule 7). A hit with a clear simple fix: put the fix in the spec and ripple again. A hit with no clear fix, or a serious decision: back to the user. Repeat spec → ripple until a ripple adds nothing new. Record each round: `loop.py ripple <folder>`. It refuses while a question is unsettled or the spec fails its check, and it counts a round as clean when the spec lists no hit that an earlier round has not seen.
+6. **Build** — make the change the spec describes. Take the lazy path: the simplest change that keeps code quality high. First run `loop.py build <folder>`: it refuses until the last ripple of the spec as it now stands added nothing new.
+7. **Verify** — once, after the build. Run the checks and exercise the real user path end to end, taking pictures as you go. If the build went beyond the spec, update the spec and ripple the difference first. A failed check goes back to build. Record the result: `loop.py verify <folder> pass|fail|drift`. `fail` reopens build; `drift` means the build went beyond the spec, and `pass` is then refused until the updated spec is rippled clean. Then build the proof page (rule 12).
+8. **Ready** — send one `ready` record. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence. Lint rejects the record unless `loop.json` beside the page shows the loop verified, the spec unchanged since its clean ripple, a claim for each done line, and every ripple listed.
+
+The loop stops only for a serious decision and `ready`. It never runs retro; the user runs `/ddd:retro` when they decide the work is done.
 
 ## rules
 
@@ -120,6 +123,7 @@ The loop stops only for: the grill questions, a serious decision, and `ready`. I
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
 11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd/reference-library.md`, checks the format, and undoes the write if the check fails.
 12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output.
+13. `loop.json` is written only by `loop.py` — never by hand, and never to get past a refusal. Record a verdict only after doing the ripple it reports.
 
 ## spec
 
@@ -130,7 +134,7 @@ The spec is `<thread folder>/spec.md` (thread folder: see "x"). Check it with `p
 - `## Decisions` — one `- ` line for each choice made for the user, with what its ripple found.
 - `## Ripples` — one line for each hit: `- high | what it touches | fix` or `- low | what it touches | fix`. Write `None` when a ripple found nothing.
 
-Standalone `/ddd:grill` asks its questions, writes this spec, and stops with `spec_ready`.
+Standalone `/ddd:grill` runs loop steps 1 to 4 and stops with `spec_ready`.
 
 ## retro
 
@@ -145,7 +149,7 @@ Look back over the session: what slowed or misled the work, and why. Each cause 
    `title`, `date` (YYYY-MM-DD), optional `status` (where the fix stands, e.g. "Live" or "Waiting for your approval"; never claim live unless it is), `fixed` (the main post: what changed, in plain words), `changes` (list of `what`/`before`/`after` — the exact old and new values), `issue` (what was wrong and why), optional `media` (`before` and `after` screenshots: `src`, `alt`, optional `crop` [x, y, width, height] in source pixels around the part that changed), optional `thread` (follow-up posts: `text`, optional `label`, `image`, `code`), optional `evidence` (file list for the last post), `ripples` (list of `what`/`impact`/`fix`, impact `high` or `low`; write `[]` when a ripple found nothing, and leave the key out only when no ripple ran). Paths are relative to the thread folder. `**bold**` and `` `code` `` work in text. The poster is always DDD; do not write an `author` key.
    The page draws its own graph from `changes` and `ripples`: what changed on the left, what it touches on the right, high impact in red and listed first.
    Write it the plainest way you can, for someone who never saw the code: short sentences, everyday words, say what the person sees on screen and what it means for them. No code names, field names, or ids outside `code` and `` `code` `` marks.
-   Proof pages: each claim becomes a `changes` row — `what` is the claim, `before` is how it was before the fix (or "Not tested before" for a new check), `after` is how it is now. Show it working: `media` and `thread` images are pictures taken along the real user path, start to finish; with nothing on screen, put the real output in a `code` post. In the loop, copy the spec's ripples into `ripples`, add a post labelled "Decisions made for you" that lists each one, and add `spec.md` to `evidence`.
+   Proof pages: each claim becomes a `changes` row — `what` is the claim, `before` is how it was before the fix (or "Not tested before" for a new check), `after` is how it is now. Show it working: `media` and `thread` images are pictures taken along the real user path, start to finish; with nothing on screen, put the real output in a `code` post. In the loop, copy the spec's ripples into `ripples`, add a post labelled "Decisions made for you" that lists each one, and add `spec.md` and `loop.json` to `evidence`.
 3. Run `python3 <root>/x.py <thread folder>/x-spec.json <thread folder>/x.html`. Fix every error it prints. It rejects sentences over 20 words and jargon words, and names the plain word to use instead. Each write also refreshes `<home>/index.html`, the one page that lists every thread; the user refreshes it to see new ones.
 4. Screenshot the page and look at it: the before and after must be readable without scrolling past the first post. Reply with one `posted` record, `page` set to the `x.html` path.
 

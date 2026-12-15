@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.5.0: the loop is enforced
+
+The loop's order is now checked by code. New `loop.py` records each step in
+`<thread folder>/loop.json` and refuses one taken out of order:
+
+- `start` must say whether a grill is needed, and why.
+- `ripple` is refused while a grill question has no ripple verdict, or a serious
+  one has no call from the user.
+- `build` is refused until a ripple of the spec as it now stands adds nothing new.
+- `verify` is refused before a build. `fail` reopens build. After `drift`, `pass`
+  is refused until the changed spec is rippled clean.
+
+`lint.py reply` rejects the loop's `ready` record unless the ledger beside its
+page shows the loop verified, the spec unchanged since its clean ripple, a claim
+for each "done looks like" line, and every ripple listed, high impact first.
+
+What code cannot check: whether a decision really is safe or serious. The tool
+requires a recorded verdict with what the ripple found, and the proof page links
+the ledger so you can review it. `loop.json` is written only by `loop.py`.
+
+## 2026-12-15 — ddd 2.4.1: the grill no longer stops to ask
+
+The loop first decides whether a grill is needed; a simple, clear request skips
+it. In the grill the loop answers its own questions: it writes a recommendation
+for each, ripples it, and adopts it when it is safe. Only a serious decision goes
+to the user. The loop now stops only for a serious decision and `ready`.
+
 ## 2026-12-15 — ddd 2.4.0: grill first, ripple the spec, prove with pictures
 
 The loop changed shape. It opens by grilling for the outcome and what done looks

@@ -8,6 +8,9 @@ import sys
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 MAX_RECORD_CHARS = 4000
 
+sys.path.insert(0, SKILL_DIR)
+import loop
+
 
 def schema():
     raw = open(os.path.join(SKILL_DIR, "PROTOCOL.md")).read()
@@ -131,6 +134,8 @@ def main_reply(file, no_paths):
                 errors += check(reply[k], t, k, no_paths)
             if len(json.dumps(reply, separators=(",", ":"))) > MAX_RECORD_CHARS:
                 errors.append(f"record >{MAX_RECORD_CHARS} chars: too verbose")
+            if not errors and not no_paths and (mode, reply["status"]) == ("loop", "ready"):
+                errors += loop.ready_errors(reply)
     except ValueError as e:
         errors = [str(e)]
     if errors:
@@ -173,31 +178,8 @@ def reflib_errors(file):
     return errors
 
 
-def spec_errors(file):
-    sections = {}
-    current = None
-    for line in open(file).read().splitlines():
-        heading = re.match(r"^## (.+?)\s*$", line)
-        if heading:
-            current = heading.group(1).lower()
-            sections[current] = []
-        elif current is not None and line.strip():
-            sections[current].append(line.strip())
-    errors = []
-    if not sections.get("outcome"):
-        errors.append("missing '## Outcome' with at least one line: say what the user gets")
-    if not any(line.startswith("- ") for line in sections.get("done looks like", [])):
-        errors.append("missing '## Done looks like' with at least one '- ' line: say how to tell it is done")
-    if not sections.get("ripples"):
-        errors.append("missing '## Ripples': list what else this touches, or write 'None'")
-    for line in sections.get("ripples", []):
-        if line.lower() != "none" and not re.match(r"^- (high|low) \| .+ \| .+$", line):
-            errors.append(f"bad ripple line, want '- high|low | what it touches | fix': {line[:71]}")
-    return errors
-
-
 def main_spec(file):
-    errors = spec_errors(file)
+    errors = loop.spec_errors(file)
     if errors:
         print("\n".join(errors))
         sys.exit(1)

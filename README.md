@@ -20,8 +20,8 @@ Requires python3 and git. No Nushell.
 
 | Command | Purpose |
 |---------|---------|
-| `/ddd:loop` | full loop: grill for the outcome, ripple the spec until clean, build, verify once with a picture page, ask for prod approval |
-| `/ddd:grill` | ask all questions only the user can answer, then write the spec |
+| `/ddd:loop` | full loop: grill itself when needed, ripple until clean, ask you only on serious decisions, build, verify once with a picture page, ask for prod approval |
+| `/ddd:grill` | decide if a grill is needed, answer its questions with rippled recommendations, ask the user only on serious decisions, then write the spec |
 | `/ddd:build` | implement, run checks, open a PR with evidence |
 | `/ddd:verify` | run checks and the real user path, report claims with evidence files |
 | `/ddd:ripple` | map what else a change touches; report only real problems |
@@ -35,15 +35,17 @@ Requires python3 and git. No Nushell.
 
 ## The loop
 
-`loop` opens by grilling you for the outcome and what done looks like, unless
-the request already states both. It then writes a spec and ripples it: a hit with
-a clear simple fix goes into the spec and the spec is rippled again, until a
-ripple adds nothing new. Every recommendation the loop adopts is rippled first.
+`loop` first decides whether a grill is needed; a simple, clear request skips it.
+In the grill the loop lists the open questions, recommends an answer to each, and
+ripples each recommendation. A safe one is adopted without asking you; only a
+serious decision comes to you. It then writes a spec and ripples it: a hit with a
+clear simple fix goes into the spec and the spec is rippled again, until a ripple
+adds nothing new.
 Then it builds, verifies once, and sends one `ready` record with a page that
 shows pictures of the thing working, a graph of what changed, and each ripple
 marked high or low impact.
 
-The loop stops only for the grill questions, a serious decision, and `ready`. A
+The loop stops only for a serious decision and `ready`. A
 serious decision replaces how a process works, cannot be undone, or is a ripple
 hit with no clear simple fix. Adding a check or a small step is decided for you
 and shown on the page. The loop never runs retro; you run `/ddd:retro` when you
@@ -62,6 +64,16 @@ decide the work is done.
   `lint.py diff <file>` rejects added comments and custom fields without a
   domain prefix.
 - `setup.py` emits the setup-check record itself — the setup skill just runs it.
+- `loop.py` enforces the order of the loop. Each step is recorded in
+  `<thread folder>/loop.json`: `start` (is a grill needed, and why), `question`,
+  `answer` (safe or serious, with what the ripple found), `decide` (the user's
+  call on a serious one), `ripple`, `build`, `verify`. A step out of order is
+  refused: no ripple while a question is unsettled, no build until a ripple of
+  the current spec adds nothing new, no verify before build, no pass after a
+  drift until the changed spec is rippled clean. `lint.py reply` rejects the
+  loop's `ready` record unless that ledger shows the loop finished. The tool
+  checks order and evidence; whether a decision is safe or serious is still
+  judged by the agent, and its reasons are in the ledger for you to review.
 - `retro.py add` writes lessons to `.ddd/reference-library.md` in the repo and
   undoes the write if the format check fails.
 - Proof is always a page. Every mode that shows proof (verify, reverify, build,
