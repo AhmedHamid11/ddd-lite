@@ -6,7 +6,7 @@ import re
 import sys
 
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
-MAX_RECORD_CHARS = 3000
+MAX_RECORD_CHARS = 4000
 
 
 def schema():

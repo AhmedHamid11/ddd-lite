@@ -73,12 +73,12 @@ class TestReply(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
         self.assertEqual(r.returncode, 0)
 
-    def test_record_over_3000_chars_fails(self):
-        rec = {"mode": "loop", "status": "answering", "answer": ["x" * 150] * 20}
+    def test_record_over_4000_chars_fails(self):
+        rec = {"mode": "loop", "status": "answering", "answer": ["x" * 150] * 27}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
-        self.assertIn("record >3000 chars", r.stdout)
-        rec["answer"] = ["x" * 150] * 15
+        self.assertIn("record >4000 chars", r.stdout)
+        rec["answer"] = ["x" * 150] * 20
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
 
