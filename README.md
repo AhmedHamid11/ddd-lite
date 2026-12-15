@@ -56,8 +56,10 @@ decide the work is done.
 
 ## How it runs
 
-- Every reply is exactly one JSON record inside a ```` ```json ```` code fence — no
-  prose around it. The schema lives in `PROTOCOL.md` as a ```json block.
+- Every turn ends with exactly one JSON record inside a ```` ```json ```` code
+  fence, with nothing after it. Mid-turn, between tool calls, a one-line plain
+  status update is fine; it never ends the turn. The schema lives in
+  `PROTOCOL.md` as a ```json block.
 - `lint.py` validates a reply before it is sent:
   `python3 lint.py reply <file>` checks required keys, closed status enums,
   line-length caps, and that `path` values exist on disk.
