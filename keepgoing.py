@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""ddd keep-going hook: remembers each session's loop ledger and sends an unfinished loop back to work.
+
+Usage: keepgoing.py record | stop        (hook JSON on stdin; always exits 0)
+"""
+import json
+import os
+import re
+import sys
+
+
+def sessions_dir():
+    if os.environ.get("PLUGIN_DATA"):
+        return os.path.join(os.environ["PLUGIN_DATA"], "sessions")
+    home = os.environ.get("DDD_HOME") or os.path.expanduser("~/Documents/ddd")
+    return os.path.join(home, ".sessions")
+
+
+def record(payload):
+    output = (payload.get("tool_response") or {}).get("output") or ""
+    hits = re.findall(r"^ledger (.+loop\.json)\s*$", output, re.MULTILINE)
+    session = re.sub(r"[^A-Za-z0-9_-]", "_", payload.get("session_id") or "")
+    if not hits or not session:
+        return
+    os.makedirs(sessions_dir(), exist_ok=True)
+    with open(os.path.join(sessions_dir(), session), "w") as session_file:
+        session_file.write(hits[-1])
+
+
+def ends_with_record(message):
+    for fence in re.findall(r"```json\s*(.*?)```", message or "", re.DOTALL):
+        try:
+            reply = json.loads(fence)
+        except ValueError:
+            continue
+        if isinstance(reply, dict) and "mode" in reply and "status" in reply:
+            return True
+    return False
+
+
+def stop(payload):
+    if payload.get("stop_hook_active"):
+        return
+    session = re.sub(r"[^A-Za-z0-9_-]", "_", payload.get("session_id") or "")
+    session_path = os.path.join(sessions_dir(), session)
+    if not session or not os.path.exists(session_path):
+        return
+    ledger_path = open(session_path).read().strip()
+    try:
+        with open(ledger_path) as ledger_file:
+            state = json.load(ledger_file)["state"]
+    except (OSError, ValueError, KeyError):
+        return
+    if state == "verified" or ends_with_record(payload.get("last_assistant_message")):
+        return
+    print(json.dumps({"decision": "block", "reason":
+                      f"ddd loop at '{state}' (ledger {ledger_path}): you ended the turn without a ddd "
+                      "record, and nothing waits on the user. Keep going with the next loop step. "
+                      "A one-line status update is fine; end the turn only with a ready, blocked, "
+                      "questioning, or answering record."}))
+
+
+def main():
+    payload = json.load(sys.stdin)
+    if not isinstance(payload, dict) or len(sys.argv) != 2:
+        return
+    if sys.argv[1] == "record":
+        record(payload)
+    elif sys.argv[1] == "stop":
+        stop(payload)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        pass
+    sys.exit(0)
