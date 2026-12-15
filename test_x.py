@@ -219,6 +219,36 @@ class TestIndex(unittest.TestCase):
         self.assertNotIn("Broken fix", self.index_text())
         self.assertIn("Good fix", self.index_text())
 
+    def test_index_shows_date_and_time(self):
+        self.write_thread("2026-12-14-timed", "2026-12-14", "Timed fix", "Fine.")
+        self.run_x("index")
+        self.assertRegex(self.index_text(), r"2026-12-14 · \d{2}:\d{2}")
+
+    def test_index_paginates_at_25(self):
+        for number in range(26):
+            self.write_thread(f"2026-12-14-fix-{number:02d}", "2026-12-14", f"Fix {number:02d}", "Fine.")
+        result = self.run_x("index")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        first = open(os.path.join(self.home.name, "index.html")).read()
+        second = open(os.path.join(self.home.name, "index-2.html")).read()
+        self.assertEqual(first.count('<article class="post main">'), 25)
+        self.assertEqual(second.count('<article class="post main">'), 1)
+        self.assertIn('href="index-2.html">Older</a>', first)
+        self.assertIn('href="index.html">Newer</a>', second)
+        self.assertIn("Page 1 of 2", first)
+        self.assertIn("Page 2 of 2", second)
+
+    def test_stale_extra_pages_are_removed(self):
+        folders = [self.write_thread(f"2026-12-14-fix-{number:02d}", "2026-12-14", f"Fix {number:02d}", "Fine.")
+                   for number in range(26)]
+        self.run_x("index")
+        self.assertTrue(os.path.exists(os.path.join(self.home.name, "index-2.html")))
+        import shutil
+        shutil.rmtree(folders[0])
+        self.run_x("index")
+        self.assertFalse(os.path.exists(os.path.join(self.home.name, "index-2.html")))
+        self.assertIn("Page 1 of 1", self.index_text())
+
 
 if __name__ == "__main__":
     unittest.main()

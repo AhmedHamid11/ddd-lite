@@ -10,6 +10,7 @@ import sys
 import urllib.parse
 
 POSTER = {"name": "DDD", "handle": "ddd"}
+INDEX_PAGE_SIZE = 25
 DEFAULT_DDD_HOME = os.path.join(os.path.expanduser("~"), "Documents", "ddd")
 SPEC_KEYS = {"title", "date", "status", "fixed", "changes", "media", "issue", "thread", "evidence"}
 REQUIRED_SPEC_KEYS = {"title", "date", "fixed", "changes", "issue"}
@@ -272,6 +273,8 @@ pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--c
 .files{margin:8px 0 0;padding:0;list-style:none} .files li{padding:4px 0;overflow-wrap:anywhere}
 .files a{color:var(--blue);text-decoration:none}
 a{color:inherit}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:16px;color:var(--muted)}
+.pager a{color:var(--blue);font-weight:700;text-decoration:none}
 @media (max-width:520px){.main .text{font-size:18px}.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
 """
 
@@ -328,25 +331,39 @@ def read_thread_summaries(home):
             with open(os.path.join(folder, "x-spec.json")) as spec_file:
                 spec = json.load(spec_file)
             datetime.date.fromisoformat(spec["date"])
+            rendered_at = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(folder, "x.html")))
             summaries.append({"folder": folder_name, "title": str(spec["title"]), "date": spec["date"],
-                              "status": str(spec.get("status", "")), "fixed": str(spec["fixed"])})
+                              "rendered_at": rendered_at, "status": str(spec.get("status", "")),
+                              "fixed": str(spec["fixed"])})
         except (OSError, KeyError, TypeError, ValueError):
             continue
-    summaries.sort(key=lambda summary: (summary["date"], summary["folder"]), reverse=True)
+    summaries.sort(key=lambda summary: (summary["rendered_at"], summary["folder"]), reverse=True)
     return summaries
 
 
 def index_post_html(summary):
     status = f' · <span class="status">{html.escape(summary["status"])}</span>' if summary["status"] else ""
     link = f'threads/{urllib.parse.quote(summary["folder"])}/x.html'
+    time_text = summary["rendered_at"].strftime("%H:%M")
     return (f'<article class="post main"><div class="head">{head_html(POSTER)}</div>'
             f'<div class="text"><p><a href="{link}"><b>{html.escape(summary["title"])}</b></a></p>'
             f'{paragraphs(summary["fixed"])}</div>'
-            f'<div class="meta">{html.escape(summary["date"])}{status}</div></article>')
+            f'<div class="meta">{html.escape(summary["date"])} · {time_text}{status}</div></article>')
 
 
-def index_html(summaries):
-    posts = "".join(index_post_html(summary) for summary in summaries)
+def index_file_name(number):
+    return "index.html" if number == 1 else f"index-{number}.html"
+
+
+def pager_html(number, page_count):
+    newer = f'<a href="{index_file_name(number - 1)}">Newer</a>' if number > 1 else "<span></span>"
+    older = f'<a href="{index_file_name(number + 1)}">Older</a>' if number < page_count else "<span></span>"
+    return f'<nav class="pager">{newer}<span>Page {number} of {page_count}</span>{older}</nav>'
+
+
+def index_html(summaries, number, page_count):
+    first = (number - 1) * INDEX_PAGE_SIZE
+    posts = "".join(index_post_html(summary) for summary in summaries[first:first + INDEX_PAGE_SIZE])
     if not posts:
         posts = '<article class="post"><div class="text"><p>No threads yet.</p></div></article>'
     return (
@@ -354,15 +371,21 @@ def index_html(summaries):
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>DDD threads</title><style>{STYLE}</style></head><body>'
         f'<div class="shell"><main class="col"><header class="top">DDD threads</header>'
-        f'{posts}</main></div></body></html>\n')
+        f'{posts}{pager_html(number, page_count)}</main></div></body></html>\n')
 
 
 def write_index(home):
     os.makedirs(home, exist_ok=True)
-    index_path = os.path.join(home, "index.html")
-    with open(index_path, "w") as index_file:
-        index_file.write(index_html(read_thread_summaries(home)))
-    return index_path
+    summaries = read_thread_summaries(home)
+    page_count = max(1, -(-len(summaries) // INDEX_PAGE_SIZE))
+    for number in range(1, page_count + 1):
+        with open(os.path.join(home, index_file_name(number)), "w") as index_file:
+            index_file.write(index_html(summaries, number, page_count))
+    for name in os.listdir(home):
+        match = re.fullmatch(r"index-(\d+)\.html", name)
+        if match and int(match.group(1)) > page_count:
+            os.remove(os.path.join(home, name))
+    return os.path.join(home, "index.html")
 
 
 def main():
