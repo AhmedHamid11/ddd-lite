@@ -27,7 +27,7 @@ class TestXPage(unittest.TestCase):
         write_png(os.path.join(self.folder.name, "before.png"), 200, 100)
         write_png(os.path.join(self.folder.name, "after.png"), 200, 100)
         self.spec = {
-            "title": "Card fix", "date": "2026-12-14", "fixed": "Card shows **once**.",
+            "title": "Card fix", "date": "2026-12-14 15:42", "fixed": "Card shows **once**.",
             "changes": [{"what": "Total", "before": "$2,387.70", "after": "$1,193.85"}],
             "media": {"before": {"src": "before.png", "alt": "old", "crop": [0, 10, 200, 50]},
                       "after": {"src": "after.png", "alt": "new"}},
@@ -96,6 +96,18 @@ class TestXPage(unittest.TestCase):
         self.spec["status"] = "Waiting for your approval"
         _, page = self.render()
         self.assertIn('<span class="status">Waiting for your approval</span>', page)
+
+    def test_post_shows_time_and_date(self):
+        result, page = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('<div class="meta">3:42 PM · Dec 14, 2026</div>', page)
+
+    def test_date_without_time_fails(self):
+        self.spec["date"] = "2026-12-14"
+        result, page = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("date: expected YYYY-MM-DD HH:MM", result.stdout)
+        self.assertEqual(page, "")
 
     def test_long_sentence_fails(self):
         self.spec["issue"] = " ".join(["word"] * 21) + "."
