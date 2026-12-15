@@ -113,7 +113,7 @@ def main_reply(file, no_paths):
     print("ok")
 
 
-def main_reflib(file):
+def reflib_errors(file):
     lines = open(file).read().splitlines()
     body_start = next((i for i, l in enumerate(lines) if re.match(r"^## ", l)),
                       len(lines))
@@ -144,6 +144,11 @@ def main_reflib(file):
         body = sum(1 for l in lines[s["line"]:nxt - 1] if l.strip())
         if body > 8:
             errors.append(f"line {s['line']}: entry body {body} lines, max 8")
+    return errors
+
+
+def main_reflib(file):
+    errors = reflib_errors(file)
     if errors:
         print("\n".join(errors))
         sys.exit(1)

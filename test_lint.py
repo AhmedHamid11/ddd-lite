@@ -7,11 +7,17 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LINT = os.path.join(HERE, "lint.py")
+RETRO = os.path.join(HERE, "retro.py")
 
 
 def run_lint(*args):
     return subprocess.run([sys.executable, LINT, *args],
                           capture_output=True, text=True)
+
+
+def run_retro(*args, cwd=None):
+    return subprocess.run([sys.executable, RETRO, *args],
+                          capture_output=True, text=True, cwd=cwd)
 
 
 def write_reply(record, fence="```json"):
@@ -92,6 +98,85 @@ class TestReply(unittest.TestCase):
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("not in", r.stdout)
+
+
+class TestRetro(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.library_path = os.path.join(self.tmp.name, ".ddd-lite",
+                                         "reference-library.md")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_add_creates_valid_library(self):
+        r = run_retro("add", "first-lesson", "did a thing",
+                      "body line one", "--file", self.library_path)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"ok {self.library_path}", r.stdout)
+        check = run_lint("reflib", self.library_path)
+        self.assertEqual(check.stdout.strip(), "ok", check.stdout)
+
+    def test_second_add_appends_in_order(self):
+        run_retro("add", "first-lesson", "did a thing", "body one",
+                  "--file", self.library_path)
+        r = run_retro("add", "second-lesson", "did another", "body two",
+                      "--file", self.library_path)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        lines = open(self.library_path).read().splitlines()
+        index = [l for l in lines[:lines.index(next(
+            l for l in lines if l.startswith("## ")))] if l.startswith("- ")]
+        self.assertEqual(len(index), 2)
+        self.assertTrue(index[0].startswith("- first-lesson | "))
+        self.assertTrue(index[1].startswith("- second-lesson | "))
+        self.assertTrue(any(l.startswith("## first-lesson — ") for l in lines))
+        self.assertTrue(any(l.startswith("## second-lesson — ") for l in lines))
+
+    def test_duplicate_id_rejected(self):
+        run_retro("add", "first-lesson", "did a thing", "body one",
+                  "--file", self.library_path)
+        before = open(self.library_path).read()
+        r = run_retro("add", "first-lesson", "different", "other body",
+                      "--file", self.library_path)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("duplicate", r.stdout)
+        self.assertEqual(open(self.library_path).read(), before)
+
+    def test_too_many_body_lines_restores_file(self):
+        run_retro("add", "first-lesson", "did a thing", "body one",
+                  "--file", self.library_path)
+        before = open(self.library_path).read()
+        body = [f"line {i}" for i in range(9)]
+        r = run_retro("add", "second-lesson", "too long", *body,
+                      "--file", self.library_path)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("max 8", r.stdout)
+        self.assertEqual(open(self.library_path).read(), before)
+
+    def test_bad_id_not_created(self):
+        r = run_retro("add", "Bad Id", "nope", "body",
+                      "--file", self.library_path)
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(os.path.exists(self.library_path))
+
+    def test_failed_first_write_leaves_no_folder(self):
+        r = run_retro("add", "first-lesson", "too long", *[f"line {i}" for i in range(9)],
+                      "--file", self.library_path)
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(os.path.exists(os.path.dirname(self.library_path)))
+
+    def test_default_path_uses_git_toplevel(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        os.makedirs(repo)
+        subprocess.run(["git", "init"], cwd=repo,
+                       capture_output=True, check=True)
+        r = run_retro("add", "first-lesson", "did a thing", "body one",
+                      cwd=repo)
+        expected = os.path.join(repo, ".ddd-lite", "reference-library.md")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.exists(expected))
+        check = run_lint("reflib", expected)
+        self.assertEqual(check.stdout.strip(), "ok", check.stdout)
 
 
 if __name__ == "__main__":

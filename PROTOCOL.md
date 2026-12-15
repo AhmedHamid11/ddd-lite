@@ -2,7 +2,7 @@
 
 `<root>` below is the folder that holds this file.
 
-Invoke a mode with a colon: `/ddd-lite:loop`, `/ddd-lite:grill`, `/ddd-lite:build`, `/ddd-lite:verify`, `/ddd-lite:ripple`, `/ddd-lite:reverify`, `/ddd-lite:diagnose`, `/ddd-lite:retro`, `/ddd-lite:setup`. `loop` is the default for any change request; bug reports start in `diagnose`.
+Invoke a mode with a colon: `/ddd-lite:loop`, `/ddd-lite:grill`, `/ddd-lite:build`, `/ddd-lite:verify`, `/ddd-lite:ripple`, `/ddd-lite:reverify`, `/ddd-lite:diagnose`, `/ddd-lite:retro`, `/ddd-lite:x`, `/ddd-lite:setup`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
 Every reply is exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence. No prose before, after, or mid-turn — status updates and narration are prose. Tool calls carry the work; the fence carries the words. The user asks a question → `answering`. Unclear input → `questioning`.
 
@@ -75,6 +75,11 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"url"` · `
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
+    "x": {
+      "posted": { "page": "path", "fixed": "line", "before": "line", "after": "line" },
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
+      "answering": { "answer": ["line"] }
+    },
     "setup": {
       "pass": { "checks": [{ "name": "line", "ok": "bool", "detail": "line" }] },
       "fail": { "checks": [{ "name": "line", "ok": "bool", "detail": "line" }] }
@@ -110,7 +115,21 @@ The loop has two stops: the grill questions at the start, and `ready` at the end
 8. Plain language. Every line must make sense to a non-technical reader. Name things by what they do, not by internal labels. If a label is unavoidable ("card 2", a ticket number), define it the first time it appears.
 9. Build opens a PR unless the user forbids it or the repo has no remote; then `pr` says why.
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
-11. Retro lessons append through `python3 <root>/lint.py reflib <file>`, which enforces the index format.
+11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd-lite/reference-library.md`, checks the format, and undoes the write if the check fails.
+
+## retro
+
+Look back over the session: what slowed or misled the work, and why. Each cause gets one `kind`. Save every lesson that will help a future session with `retro.py add` (rule 11): a short id, a one-line summary, at most 8 body lines. Read the library before grill on later runs. `structural_fixes` names changes to tools, checks, or docs that stop the cause from recurring.
+
+## x
+
+`/ddd-lite:x` turns a finished fix into an X-style post page. The point of the page is the difference between before and after.
+
+1. Gather the facts from the session and its evidence folder: what was fixed, what it looked like before, what it looks like now, and what was wrong.
+2. Write `<evidence folder>/x-spec.json` (no evidence folder yet: use `<repo>/.ddd-lite/x/<date>-<short-name>/` and copy the screenshots there):
+   `title`, `date` (YYYY-MM-DD), `fixed` (the main post: what changed, in plain words), `changes` (list of `what`/`before`/`after` — the exact old and new values), `issue` (what was wrong and why), optional `media` (`before` and `after` screenshots: `src`, `alt`, optional `crop` [x, y, width, height] in source pixels around the part that changed), optional `thread` (follow-up posts: `text`, optional `label`, `image`, `code`), optional `evidence` (file list for the sidebar), optional `author` (`name`, `handle`). Paths are relative to the evidence folder. `**bold**` and `` `code` `` work in text.
+3. Run `python3 <root>/x.py <spec> <evidence folder>/x.html`. Fix any spec error it prints.
+4. Screenshot the page and look at it: the before and after must be readable without scrolling past the first post. Reply with one `posted` record.
 
 ## self-record
 
