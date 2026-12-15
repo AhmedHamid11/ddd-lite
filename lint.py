@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ddd-lite linter. Subcommands: reply <file> [--no-paths] | reflib <file> | diff <file>."""
+"""ddd linter. Subcommands: reply <file> [--no-paths] | reflib <file> | diff <file>."""
 import json
 import os
 import re
@@ -41,6 +41,16 @@ def check(value, t, loc, no_paths):
             return [f"{loc}: expected path"]
         if not no_paths and not os.path.exists(value):
             return [f"{loc}: path does not exist: {value}"]
+        return []
+    if kind == "page":
+        if not isinstance(value, str) or not value.endswith(".html"):
+            return [f"{loc}: expected page, an x .html file"]
+        if no_paths:
+            return []
+        if not os.path.exists(value):
+            return [f"{loc}: page does not exist: {value}"]
+        if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(value)), "x-spec.json")):
+            return [f"{loc}: no x-spec.json beside the page; build it with the x steps"]
         return []
     if kind == "url":
         if isinstance(value, str) and re.match(r"^https?://", value):

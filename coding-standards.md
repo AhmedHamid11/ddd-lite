@@ -1,4 +1,4 @@
-# ddd-lite coding standards
+# ddd coding standards
 
 Consolidated Core + Architecture principles, adapted from pstack (@poteto, cursor/plugins, MIT) — the standards every build and diagnose turn applies. Verification, Delegation and Meta principles are not listed here: verify mode, rules 7–9 and the retro loop already carry them.
 

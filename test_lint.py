@@ -27,15 +27,57 @@ def write_reply(record, fence="```json"):
     return f.name
 
 
+def make_page(name="x.html", with_spec=True):
+    folder = tempfile.mkdtemp()
+    page = os.path.join(folder, name)
+    open(page, "w").write("<html></html>")
+    if with_spec:
+        open(os.path.join(folder, "x-spec.json"), "w").write("{}")
+    return page
+
+
 class TestReply(unittest.TestCase):
     def test_loop_ready_ok(self):
         rec = {"mode": "loop", "status": "ready", "outcome": "done",
                "rounds": ["one"], "changed": ["lint.py"],
                "claims": [{"claim": "ported", "evidence": LINT}],
-               "ripple_fixed": [], "pr": "none", "approve": "ok?"}
+               "ripple_fixed": [], "pr": "none", "approve": "ok?",
+               "page": make_page()}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
         self.assertEqual(r.returncode, 0)
+
+    def test_proof_without_page_fails(self):
+        rec = {"mode": "loop", "status": "ready", "outcome": "done",
+               "rounds": ["one"], "changed": ["lint.py"],
+               "claims": [{"claim": "ported", "evidence": LINT}],
+               "ripple_fixed": [], "pr": "none", "approve": "ok?"}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("top-level keys", r.stdout)
+
+    def test_verify_passed_needs_page(self):
+        rec = {"mode": "verify", "status": "passed", "doctor": True,
+               "claims": [{"claim": "c", "evidence": LINT}], "bugs": [], "cleanup": "none"}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        rec["page"] = make_page()
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+
+    def test_page_must_be_html(self):
+        rec = {"mode": "x", "status": "posted", "page": LINT,
+               "fixed": "f", "before": "b", "after": "a"}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("expected page, an x .html file", r.stdout)
+
+    def test_page_without_spec_fails(self):
+        rec = {"mode": "x", "status": "posted", "page": make_page(with_spec=False),
+               "fixed": "f", "before": "b", "after": "a"}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no x-spec.json beside the page", r.stdout)
 
     def test_ripple_mapped_ok(self):
         rec = {"mode": "ripple", "status": "mapped", "change": "x",
@@ -83,7 +125,7 @@ class TestReply(unittest.TestCase):
         rec = {"mode": "loop", "status": "ready", "outcome": "d",
                "rounds": ["1"], "changed": [],
                "claims": [{"claim": "c", "evidence": "/no/such/file"}],
-               "ripple_fixed": [], "pr": "n", "approve": "a"}
+               "ripple_fixed": [], "pr": "n", "approve": "a", "page": make_page()}
         path = write_reply(rec)
         r = run_lint("reply", path)
         self.assertEqual(r.returncode, 1)
@@ -103,7 +145,7 @@ class TestReply(unittest.TestCase):
 class TestRetro(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.library_path = os.path.join(self.tmp.name, ".ddd-lite",
+        self.library_path = os.path.join(self.tmp.name, ".ddd",
                                          "reference-library.md")
 
     def tearDown(self):
@@ -172,7 +214,7 @@ class TestRetro(unittest.TestCase):
                        capture_output=True, check=True)
         r = run_retro("add", "first-lesson", "did a thing", "body one",
                       cwd=repo)
-        expected = os.path.join(repo, ".ddd-lite", "reference-library.md")
+        expected = os.path.join(repo, ".ddd", "reference-library.md")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(os.path.exists(expected))
         check = run_lint("reflib", expected)

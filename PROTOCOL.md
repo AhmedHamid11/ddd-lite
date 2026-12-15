@@ -1,8 +1,8 @@
-# ddd-lite protocol
+# ddd protocol
 
-`<root>` below is the folder that holds this file.
+`<root>` below is the folder that holds this file. `<home>` is `$DDD_HOME` if set, else `~/Documents/ddd`.
 
-Invoke a mode with a colon: `/ddd-lite:loop`, `/ddd-lite:grill`, `/ddd-lite:build`, `/ddd-lite:verify`, `/ddd-lite:ripple`, `/ddd-lite:reverify`, `/ddd-lite:diagnose`, `/ddd-lite:retro`, `/ddd-lite:x`, `/ddd-lite:setup`. `loop` is the default for any change request; bug reports start in `diagnose`.
+Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:reverify`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
 Every reply is exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence. No prose before, after, or mid-turn — status updates and narration are prose. Tool calls carry the work; the fence carries the words. The user asks a question → `answering`. Unclear input → `questioning`.
 
@@ -10,7 +10,7 @@ Validate before sending: write the record to `/tmp/ddd-reply.json`, then run `py
 
 ## schema
 
-Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"url"` · `"bool"` · `[T]` list of T · `["enum", ...]` one of the values · `{...}` nested record.
+Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` existing x `.html` file with its `x-spec.json` beside it · `"url"` · `"bool"` · `[T]` list of T · `["enum", ...]` one of the values · `{...}` nested record.
 
 ```json
 {
@@ -19,7 +19,7 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"url"` · `
       "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
       "ready": { "outcome": "line", "rounds": ["line"], "changed": ["line"],
                  "claims": [{ "claim": "line", "evidence": "path" }],
-                 "ripple_fixed": ["line"], "pr": "line", "approve": "line" },
+                 "ripple_fixed": ["line"], "pr": "line", "approve": "line", "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
@@ -32,14 +32,14 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"url"` · `
     "diagnose": {
       "diagnosed": { "expected": "line", "actual": "line", "record": "line", "path": "line",
                      "root_cause": "line", "proof": "path", "blast_radius": ["line"],
-                     "smallest_fix": "line" },
+                     "smallest_fix": "line", "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
     "build": {
       "pr_open": { "outcome": "line", "scope": "line", "changed": ["line"],
                    "checks": [{ "name": "line", "before": "line", "after": "line" }],
-                   "proof": "path", "pr": "line", "open_decisions": ["line"] },
+                   "proof": "path", "pr": "line", "open_decisions": ["line"], "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
@@ -51,19 +51,19 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"url"` · `
     },
     "verify": {
       "passed": { "doctor": "bool", "claims": [{ "claim": "line", "evidence": "path" }],
-                  "bugs": ["line"], "cleanup": "line" },
+                  "bugs": ["line"], "cleanup": "line", "page": "page" },
       "failed": { "doctor": "bool", "claims": [{ "claim": "line", "evidence": "path" }],
-                  "bugs": ["line"], "cleanup": "line" },
+                  "bugs": ["line"], "cleanup": "line", "page": "page" },
       "inconclusive": { "doctor": "bool", "claims": [{ "claim": "line", "evidence": "path" }],
-                        "bugs": ["line"], "cleanup": "line" },
+                        "bugs": ["line"], "cleanup": "line", "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
     "reverify": {
       "ready": { "outcome": "line", "claims": [{ "claim": "line", "evidence": "path" }],
-                 "bugs": ["line"], "approve": "line" },
+                 "bugs": ["line"], "approve": "line", "page": "page" },
       "failed": { "outcome": "line", "claims": [{ "claim": "line", "evidence": "path" }],
-                  "bugs": ["line"] },
+                  "bugs": ["line"], "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
@@ -76,7 +76,7 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"url"` · `
       "answering": { "answer": ["line"] }
     },
     "x": {
-      "posted": { "page": "path", "fixed": "line", "before": "line", "after": "line" },
+      "posted": { "page": "page", "fixed": "line", "before": "line", "after": "line" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
@@ -92,14 +92,14 @@ Every record starts with `"mode"` and `"status"`; the variant's fields complete 
 
 ## the loop
 
-`/ddd-lite:loop` runs this cycle without pausing:
+`/ddd:loop` runs this cycle without pausing:
 
 1. **Grill** — find every question only the user can answer. Ask them all at once in one `questioning` record, at the start. Decide everything else yourself.
 2. **Build** — make the change.
 3. **Verify** — run the checks and exercise the real user path. Save evidence to files.
 4. **Ripple** — map what else the change touches. Each real problem found is a hit.
 5. **Hits go back to grill.** Decide the fix yourself unless it needs the user (rule 5). Rebuild, re-verify, re-ripple. Repeat until ripple has no hits.
-6. **Reverify** — rerun every claim fresh, collect the evidence, and send one `ready` record. `approve` asks for the production deploy in one plain sentence.
+6. **Reverify** — rerun every claim fresh, collect the evidence, build the proof page (rule 12), and send one `ready` record. `approve` asks for the production deploy in one plain sentence.
 
 The loop has two stops: the grill questions at the start, and `ready` at the end. Nothing else pauses it.
 
@@ -108,14 +108,15 @@ The loop has two stops: the grill questions at the start, and `ready` at the end
 1. Shell is bash, through the exec tool. Use whichever is simpler for files: the dedicated tools or the shell.
 2. Reproduce through the real user path before theorizing.
 3. Prefer a structural fix over more prose.
-4. A standalone mode (`/ddd-lite:grill`, `:ripple`, `:verify`, …) runs that one step and stops.
+4. A standalone mode (`/ddd:grill`, `:ripple`, `:verify`, …) runs that one step and stops.
 5. Stop mid-loop only for: destructive or irreversible actions, writing data to production, client-facing events (outbound emails, customer notifications), or a real design fork that grill did not settle. Use `blocked` for these. Never use it to ask permission for a reversible step inside the task.
 6. Production deploy waits for the user's approval of `ready`. Approval covers everything listed in that record — deploy it all without asking again. If the user says "deploy everything", that is the approval.
 7. Ripple reports hits only. Areas checked and found clean go in `checked`, one short line each, with no explanation. Never list a case just to prove it is fine.
 8. Plain language. Every line must make sense to a non-technical reader. Name things by what they do, not by internal labels. If a label is unavoidable ("card 2", a ticket number), define it the first time it appears.
 9. Build opens a PR unless the user forbids it or the repo has no remote; then `pr` says why.
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
-11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd-lite/reference-library.md`, checks the format, and undoes the write if the check fails.
+11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd/reference-library.md`, checks the format, and undoes the write if the check fails.
+12. Proof is always a page. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. A proof record without a page fails lint.
 
 ## retro
 
@@ -123,14 +124,15 @@ Look back over the session: what slowed or misled the work, and why. Each cause 
 
 ## x
 
-`/ddd-lite:x` turns a finished fix into an X-style post page. The point of the page is the difference between before and after.
+`/ddd:x` turns a change into an X-style post page. The point of the page is the difference between before and after. Every proof record uses this same page (rule 12).
 
-1. Gather the facts from the session and its evidence folder: what was fixed, what it looked like before, what it looks like now, and what was wrong.
-2. Write `<evidence folder>/x-spec.json` (no evidence folder yet: use `<repo>/.ddd-lite/x/<date>-<short-name>/` and copy the screenshots there):
-   `title`, `date` (YYYY-MM-DD), optional `status` (where the fix stands, e.g. "Live" or "Waiting for your approval"; never claim live unless it is), `fixed` (the main post: what changed, in plain words), `changes` (list of `what`/`before`/`after` — the exact old and new values), `issue` (what was wrong and why), optional `media` (`before` and `after` screenshots: `src`, `alt`, optional `crop` [x, y, width, height] in source pixels around the part that changed), optional `thread` (follow-up posts: `text`, optional `label`, `image`, `code`), optional `evidence` (file list for the sidebar), optional `author` (`name`, `handle`). Paths are relative to the evidence folder. `**bold**` and `` `code` `` work in text.
+1. Gather the facts from the session and its evidence: what was fixed, what it looked like before, what it looks like now, and what was wrong.
+2. Thread folder: `<home>/threads/<date>-<short-name>/` (`<short-name>` is lowercase letters, digits, and dashes). Create it, copy in the screenshots and evidence files, then write `<thread folder>/x-spec.json`:
+   `title`, `date` (YYYY-MM-DD), optional `status` (where the fix stands, e.g. "Live" or "Waiting for your approval"; never claim live unless it is), `fixed` (the main post: what changed, in plain words), `changes` (list of `what`/`before`/`after` — the exact old and new values), `issue` (what was wrong and why), optional `media` (`before` and `after` screenshots: `src`, `alt`, optional `crop` [x, y, width, height] in source pixels around the part that changed), optional `thread` (follow-up posts: `text`, optional `label`, `image`, `code`), optional `evidence` (file list for the last post). Paths are relative to the thread folder. `**bold**` and `` `code` `` work in text. The poster is always DDD; do not write an `author` key.
    Write it the plainest way you can, for someone who never saw the code: short sentences, everyday words, say what the person sees on screen and what it means for them. No code names, field names, or ids outside `code` and `` `code` `` marks.
-3. Run `python3 <root>/x.py <spec> <evidence folder>/x.html`. Fix every error it prints. It rejects sentences over 20 words and jargon words, and names the plain word to use instead.
-4. Screenshot the page and look at it: the before and after must be readable without scrolling past the first post. Reply with one `posted` record.
+   Proof pages: each claim becomes a `changes` row — `what` is the claim, `before` is how it was before the fix (or "Not tested before" for a new check), `after` is how it is now.
+3. Run `python3 <root>/x.py <thread folder>/x-spec.json <thread folder>/x.html`. Fix every error it prints. It rejects sentences over 20 words and jargon words, and names the plain word to use instead. Each write also refreshes `<home>/index.html`, the one page that lists every thread; the user refreshes it to see new ones.
+4. Screenshot the page and look at it: the before and after must be readable without scrolling past the first post. Reply with one `posted` record, `page` set to the `x.html` path.
 
 ## self-record
 

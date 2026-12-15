@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders a fix write-up as an X-style post page. Usage: x.py <spec.json> <out.html>."""
+"""Renders a fix write-up as an X-style post page. Usage: x.py <spec.json> <out.html> | x.py index."""
 import datetime
 import html
 import json
@@ -7,8 +7,11 @@ import os
 import re
 import struct
 import sys
+import urllib.parse
 
-SPEC_KEYS = {"title", "date", "status", "author", "fixed", "changes", "media", "issue", "thread", "evidence"}
+POSTER = {"name": "DDD", "handle": "ddd"}
+DEFAULT_DDD_HOME = os.path.join(os.path.expanduser("~"), "Documents", "ddd")
+SPEC_KEYS = {"title", "date", "status", "fixed", "changes", "media", "issue", "thread", "evidence"}
 REQUIRED_SPEC_KEYS = {"title", "date", "fixed", "changes", "issue"}
 IMAGE_KEYS = {"src", "alt", "crop"}
 THREAD_KEYS = {"label", "text", "image", "code"}
@@ -274,12 +277,13 @@ a{color:inherit}
 
 
 def render(spec, output_directory):
+    if isinstance(spec, dict) and "author" in spec:
+        raise SpecError("author: the poster is always DDD; remove this key")
     require_keys(spec, SPEC_KEYS, REQUIRED_SPEC_KEYS, "spec")
     problems = plain_language_problems_in_spec(spec)
     if problems:
         raise SpecError("writing is not plain enough:\n  " + "\n  ".join(problems))
-    author = spec.get("author", {"name": "Devin", "handle": "devin"})
-    require_keys(author, {"name", "handle"}, {"name", "handle"}, "author")
+    author = POSTER
     try:
         date = datetime.date.fromisoformat(spec["date"])
     except (TypeError, ValueError):
@@ -303,11 +307,73 @@ def render(spec, output_directory):
         f'{main_post}<section class="thread">{replies}</section></main></div></body></html>\n')
 
 
+def ddd_home():
+    return os.path.abspath(os.environ.get("DDD_HOME") or DEFAULT_DDD_HOME)
+
+
+def threads_directory(home):
+    return os.path.join(home, "threads")
+
+
+def read_thread_summaries(home):
+    summaries = []
+    directory = threads_directory(home)
+    if not os.path.isdir(directory):
+        return summaries
+    for folder_name in os.listdir(directory):
+        folder = os.path.join(directory, folder_name)
+        if not (os.path.isfile(os.path.join(folder, "x-spec.json")) and os.path.isfile(os.path.join(folder, "x.html"))):
+            continue
+        try:
+            with open(os.path.join(folder, "x-spec.json")) as spec_file:
+                spec = json.load(spec_file)
+            datetime.date.fromisoformat(spec["date"])
+            summaries.append({"folder": folder_name, "title": str(spec["title"]), "date": spec["date"],
+                              "status": str(spec.get("status", "")), "fixed": str(spec["fixed"])})
+        except (OSError, KeyError, TypeError, ValueError):
+            continue
+    summaries.sort(key=lambda summary: (summary["date"], summary["folder"]), reverse=True)
+    return summaries
+
+
+def index_post_html(summary):
+    status = f' · <span class="status">{html.escape(summary["status"])}</span>' if summary["status"] else ""
+    link = f'threads/{urllib.parse.quote(summary["folder"])}/x.html'
+    return (f'<article class="post main"><div class="head">{head_html(POSTER)}</div>'
+            f'<div class="text"><p><a href="{link}"><b>{html.escape(summary["title"])}</b></a></p>'
+            f'{paragraphs(summary["fixed"])}</div>'
+            f'<div class="meta">{html.escape(summary["date"])}{status}</div></article>')
+
+
+def index_html(summaries):
+    posts = "".join(index_post_html(summary) for summary in summaries)
+    if not posts:
+        posts = '<article class="post"><div class="text"><p>No threads yet.</p></div></article>'
+    return (
+        f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>DDD threads</title><style>{STYLE}</style></head><body>'
+        f'<div class="shell"><main class="col"><header class="top">DDD threads</header>'
+        f'{posts}</main></div></body></html>\n')
+
+
+def write_index(home):
+    os.makedirs(home, exist_ok=True)
+    index_path = os.path.join(home, "index.html")
+    with open(index_path, "w") as index_file:
+        index_file.write(index_html(read_thread_summaries(home)))
+    return index_path
+
+
 def main():
-    if len(sys.argv) != 3:
-        print("usage: x.py <spec.json> <out.html>")
+    arguments = sys.argv[1:]
+    if arguments == ["index"]:
+        print(f"ok {write_index(ddd_home())}")
+        return
+    if len(arguments) != 2:
+        print("usage: x.py <spec.json> <out.html> | x.py index")
         sys.exit(2)
-    spec_path, output_path = sys.argv[1], sys.argv[2]
+    spec_path, output_path = arguments
     output_directory = os.path.dirname(os.path.abspath(output_path))
     try:
         page = render(json.load(open(spec_path)), output_directory)
@@ -315,7 +381,12 @@ def main():
         print(f"spec error: {error}")
         sys.exit(1)
     open(output_path, "w").write(page)
-    print(f"ok {os.path.abspath(output_path)}")
+    home = ddd_home()
+    if os.path.dirname(output_directory) == threads_directory(home):
+        print(f"ok {os.path.abspath(output_path)}")
+        print(f"index {write_index(home)}")
+    else:
+        print(f"ok {os.path.abspath(output_path)}")
 
 
 if __name__ == "__main__":

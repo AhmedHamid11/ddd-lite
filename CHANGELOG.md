@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.3.0: one short name, proof as pages, central index
+
+The plugin is now `ddd`: commands are `/ddd:<mode>` (was `/ddd-lite:<mode>`).
+The GitHub repo keeps its name, `AhmedHamid11/ddd-lite`.
+
+Every mode that shows proof (`verify`, `reverify`, `build`, `diagnose`, and
+`loop`'s `ready`) now builds an x page and names it in `page`. `lint.py` rejects
+a proof record without one, or whose page has no `x-spec.json` beside it.
+
+Thread pages live in `<home>/threads/<date>-<short-name>/`, where `<home>` is
+`$DDD_HOME` or `~/Documents/ddd`. `x.py` refreshes `<home>/index.html` on every
+write, so refreshing that one page shows new threads. `x.py index` rebuilds it
+by hand. The poster is always DDD; an `author` key is rejected.
+
+Per-repo reference library moved to `.ddd/`; traces to `~/Documents/ddd/traces/`.
+
 ## 2026-12-14 — x pages: plainer words, wider view
 
 `x.py` now refuses writing that is not plain: sentences over 20 words, and

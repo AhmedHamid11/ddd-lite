@@ -132,6 +132,93 @@ class TestXPage(unittest.TestCase):
         result = subprocess.run([sys.executable, LINT, "reply", reply_path], capture_output=True, text=True)
         self.assertEqual(result.stdout.strip(), "ok", result.stdout)
 
+    def test_poster_is_always_ddd(self):
+        result, page = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('<div class="avatar">D</div>', page)
+        self.assertIn("@ddd", page)
+        self.assertNotIn("Devin", page)
+
+    def test_author_key_fails(self):
+        self.spec["author"] = {"name": "Someone", "handle": "someone"}
+        result, page = self.render()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("the poster is always DDD", result.stdout)
+        self.assertEqual(page, "")
+
+
+class TestIndex(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.env = dict(os.environ, DDD_HOME=self.home.name)
+
+    def tearDown(self):
+        self.home.cleanup()
+
+    def write_thread(self, folder_name, date, title, fixed, status=None):
+        folder = os.path.join(self.home.name, "threads", folder_name)
+        os.makedirs(folder)
+        spec = {"title": title, "date": date, "fixed": fixed, "changes": [{"what": "a", "before": "b", "after": "c"}],
+                "issue": "It was wrong."}
+        if status:
+            spec["status"] = status
+        json.dump(spec, open(os.path.join(folder, "x-spec.json"), "w"))
+        open(os.path.join(folder, "x.html"), "w").write("<html></html>")
+        return folder
+
+    def run_x(self, *arguments):
+        return subprocess.run([sys.executable, X, *arguments], capture_output=True, text=True, env=self.env)
+
+    def index_text(self):
+        return open(os.path.join(self.home.name, "index.html")).read()
+
+    def test_empty_home_has_no_threads_message(self):
+        result = self.run_x("index")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("No threads yet.", self.index_text())
+
+    def test_index_lists_threads_newest_first_with_links(self):
+        self.write_thread("2026-12-13-older", "2026-12-13", "Older fix", "Old thing changed.")
+        self.write_thread("2026-12-14-newer", "2026-12-14", "Newer fix", "New thing changed.", "Live")
+        result = self.run_x("index")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        text = self.index_text()
+        self.assertLess(text.index("Newer fix"), text.index("Older fix"))
+        self.assertIn('href="threads/2026-12-14-newer/x.html"', text)
+        self.assertIn('<span class="status">Live</span>', text)
+        self.assertIn("@ddd", text)
+
+    def test_writing_a_thread_page_refreshes_index(self):
+        folder = self.write_thread("2026-12-14-first", "2026-12-14", "First fix", "It works now.")
+        spec_path = os.path.join(folder, "x-spec.json")
+        page_path = os.path.join(folder, "x.html")
+        json.dump({"title": "First fix", "date": "2026-12-14", "fixed": "It works now.",
+                   "changes": [{"what": "Total", "before": "$1", "after": "$2"}], "issue": "It was wrong."},
+                  open(spec_path, "w"))
+        result = subprocess.run([sys.executable, X, spec_path, page_path], capture_output=True, text=True, env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("First fix", self.index_text())
+
+    def test_page_outside_threads_leaves_index_alone(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        spec_path = os.path.join(outside.name, "x-spec.json")
+        json.dump({"title": "Loose", "date": "2026-12-14", "fixed": "Loose.", "changes": [{"what": "a", "before": "b", "after": "c"}],
+                   "issue": "Loose."}, open(spec_path, "w"))
+        result = subprocess.run([sys.executable, X, spec_path, os.path.join(outside.name, "x.html")],
+                                capture_output=True, text=True, env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.home.name, "index.html")))
+
+    def test_broken_thread_is_skipped(self):
+        folder = self.write_thread("2026-12-14-broken", "2026-12-14", "Broken fix", "Fine.")
+        open(os.path.join(folder, "x-spec.json"), "w").write("{not json")
+        self.write_thread("2026-12-14-good", "2026-12-14", "Good fix", "Fine too.")
+        result = self.run_x("index")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("Broken fix", self.index_text())
+        self.assertIn("Good fix", self.index_text())
+
 
 if __name__ == "__main__":
     unittest.main()
