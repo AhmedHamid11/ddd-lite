@@ -14,6 +14,11 @@ Thread pages live in `<home>/threads/<date>-<short-name>/`, where `<home>` is
 write, so refreshing that one page shows new threads. `x.py index` rebuilds it
 by hand. The poster is always DDD; an `author` key is rejected.
 
+The arrow at the top of a thread page now links back to the all-threads page.
+The all-threads page shows a blue banner for threads added since your last
+visit, and marks each new thread with a blue edge. Index pages hold 25 threads
+each, with Newer and Older links, and show each thread's render time.
+
 Per-repo reference library moved to `.ddd/`; traces to `~/Documents/ddd/traces/`.
 
 ## 2026-12-14 — x pages: plainer words, wider view

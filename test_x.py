@@ -231,12 +231,41 @@ class TestIndex(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         first = open(os.path.join(self.home.name, "index.html")).read()
         second = open(os.path.join(self.home.name, "index-2.html")).read()
-        self.assertEqual(first.count('<article class="post main">'), 25)
-        self.assertEqual(second.count('<article class="post main">'), 1)
+        self.assertEqual(first.count('<article class="post main"'), 25)
+        self.assertEqual(second.count('<article class="post main"'), 1)
         self.assertIn('href="index-2.html">Older</a>', first)
         self.assertIn('href="index.html">Newer</a>', second)
         self.assertIn("Page 1 of 2", first)
         self.assertIn("Page 2 of 2", second)
+
+    def test_thread_page_links_back_to_index(self):
+        folder = self.write_thread("2026-12-14-linked", "2026-12-14", "Linked fix", "Fine.")
+        result = self.run_x(os.path.join(folder, "x-spec.json"), os.path.join(folder, "x.html"))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        page = open(os.path.join(folder, "x.html")).read()
+        self.assertIn('<a class="back" href="../../index.html"', page)
+
+    def test_standalone_page_has_no_back_link(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        spec_path = os.path.join(outside.name, "x-spec.json")
+        json.dump({"title": "Loose", "date": "2026-12-14", "fixed": "Loose.", "changes": [{"what": "a", "before": "b", "after": "c"}],
+                   "issue": "Loose."}, open(spec_path, "w"))
+        page_path = os.path.join(outside.name, "x.html")
+        self.run_x(spec_path, page_path)
+        self.assertNotIn("index.html", open(page_path).read())
+
+    def test_only_first_index_page_has_new_thread_banner(self):
+        for number in range(26):
+            self.write_thread(f"2026-12-14-fix-{number:02d}", "2026-12-14", f"Fix {number:02d}", "Fine.")
+        self.run_x("index")
+        first = open(os.path.join(self.home.name, "index.html")).read()
+        second = open(os.path.join(self.home.name, "index-2.html")).read()
+        self.assertIn('id="ddd-new-banner"', first)
+        self.assertIn("ddd-seen-threads", first)
+        self.assertNotIn("ddd-new-banner", second)
+        self.assertIn('data-thread="2026-12-14-fix-', first)
+        self.assertGreater(first.index("<script>"), first.rindex('data-thread="'))
 
     def test_stale_extra_pages_are_removed(self):
         folders = [self.write_thread(f"2026-12-14-fix-{number:02d}", "2026-12-14", f"Fix {number:02d}", "Fine.")

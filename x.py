@@ -275,11 +275,24 @@ pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--c
 a{color:inherit}
 .pager{display:flex;justify-content:space-between;align-items:center;padding:16px;color:var(--muted)}
 .pager a{color:var(--blue);font-weight:700;text-decoration:none}
+.back{display:flex;color:inherit}
+[hidden]{display:none!important}
+.banner{position:sticky;top:60px;z-index:3;margin:8px auto;width:max-content;max-width:90%;padding:10px 18px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.post.new{box-shadow:inset 4px 0 0 var(--blue)}
 @media (max-width:520px){.main .text{font-size:18px}.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
 """
 
 
-def render(spec, output_directory):
+BACK_ARROW = '<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>'
+
+
+def back_html(back_href):
+    if back_href is None:
+        return BACK_ARROW
+    return f'<a class="back" href="{html.escape(back_href)}" aria-label="Back to all threads">{BACK_ARROW}</a>'
+
+
+def render(spec, output_directory, back_href=None):
     if isinstance(spec, dict) and "author" in spec:
         raise SpecError("author: the poster is always DDD; remove this key")
     require_keys(spec, SPEC_KEYS, REQUIRED_SPEC_KEYS, "spec")
@@ -306,7 +319,7 @@ def render(spec, output_directory):
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{html.escape(spec["title"])}</title><style>{STYLE}</style></head><body>'
         f'<div class="shell"><main class="col"><header class="top">'
-        f'<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Post</header>'
+        f'{back_html(back_href)}Post</header>'
         f'{main_post}<section class="thread">{replies}</section></main></div></body></html>\n')
 
 
@@ -345,7 +358,8 @@ def index_post_html(summary):
     status = f' · <span class="status">{html.escape(summary["status"])}</span>' if summary["status"] else ""
     link = f'threads/{urllib.parse.quote(summary["folder"])}/x.html'
     time_text = summary["rendered_at"].strftime("%H:%M")
-    return (f'<article class="post main"><div class="head">{head_html(POSTER)}</div>'
+    return (f'<article class="post main" data-thread="{html.escape(summary["folder"])}">'
+            f'<div class="head">{head_html(POSTER)}</div>'
             f'<div class="text"><p><a href="{link}"><b>{html.escape(summary["title"])}</b></a></p>'
             f'{paragraphs(summary["fixed"])}</div>'
             f'<div class="meta">{html.escape(summary["date"])} · {time_text}{status}</div></article>')
@@ -361,17 +375,45 @@ def pager_html(number, page_count):
     return f'<nav class="pager">{newer}<span>Page {number} of {page_count}</span>{older}</nav>'
 
 
+NEW_THREAD_SCRIPT = """
+(function () {
+  var storageKey = "ddd-seen-threads";
+  var posts = Array.prototype.slice.call(document.querySelectorAll("article[data-thread]"));
+  var current = posts.map(function (post) { return post.getAttribute("data-thread"); });
+  var seen = null;
+  try { seen = JSON.parse(localStorage.getItem(storageKey)); } catch (error) { seen = null; }
+  localStorage.setItem(storageKey, JSON.stringify(current));
+  if (!Array.isArray(seen)) return;
+  var fresh = posts.filter(function (post) { return seen.indexOf(post.getAttribute("data-thread")) < 0; });
+  if (!fresh.length) return;
+  fresh.forEach(function (post) { post.classList.add("new"); });
+  var banner = document.getElementById("ddd-new-banner");
+  banner.textContent = fresh.length === 1 ? "1 new thread to view" : fresh.length + " new threads to view";
+  banner.hidden = false;
+  banner.addEventListener("click", function () {
+    banner.hidden = true;
+    fresh[0].scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+})();
+"""
+
+
 def index_html(summaries, number, page_count):
     first = (number - 1) * INDEX_PAGE_SIZE
     posts = "".join(index_post_html(summary) for summary in summaries[first:first + INDEX_PAGE_SIZE])
     if not posts:
         posts = '<article class="post"><div class="text"><p>No threads yet.</p></div></article>'
+    banner = ""
+    script = ""
+    if number == 1:
+        banner = '<div id="ddd-new-banner" class="banner" hidden></div>'
+        script = f"<script>{NEW_THREAD_SCRIPT}</script>"
     return (
         f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>DDD threads</title><style>{STYLE}</style></head><body>'
         f'<div class="shell"><main class="col"><header class="top">DDD threads</header>'
-        f'{posts}{pager_html(number, page_count)}</main></div></body></html>\n')
+        f'{banner}{posts}{pager_html(number, page_count)}</main></div>{script}</body></html>\n')
 
 
 def write_index(home):
@@ -398,14 +440,15 @@ def main():
         sys.exit(2)
     spec_path, output_path = arguments
     output_directory = os.path.dirname(os.path.abspath(output_path))
+    home = ddd_home()
+    in_threads = os.path.dirname(output_directory) == threads_directory(home)
     try:
-        page = render(json.load(open(spec_path)), output_directory)
+        page = render(json.load(open(spec_path)), output_directory, "../../index.html" if in_threads else None)
     except (SpecError, json.JSONDecodeError) as error:
         print(f"spec error: {error}")
         sys.exit(1)
     open(output_path, "w").write(page)
-    home = ddd_home()
-    if os.path.dirname(output_directory) == threads_directory(home):
+    if in_threads:
         print(f"ok {os.path.abspath(output_path)}")
         print(f"index {write_index(home)}")
     else:
