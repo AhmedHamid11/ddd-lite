@@ -1,6 +1,6 @@
-# ddd-lite
+# ddd
 
-A tiny workflow harness for Devin: grill, build, verify, ripple, reverify — one loop, typed replies.
+A tiny workflow harness for Devin: grill, spec, ripple, build, verify — one loop, typed replies.
 
 ## Install
 
@@ -20,25 +20,36 @@ Requires python3 and git. No Nushell.
 
 | Command | Purpose |
 |---------|---------|
-| `/ddd-lite:loop` | full loop: grill, build, verify, ripple until clean, then reverify with proof and ask for prod approval |
-| `/ddd-lite:grill` | ask all questions only the user can answer, then write the spec |
-| `/ddd-lite:build` | implement, run checks, open a PR with evidence |
-| `/ddd-lite:verify` | run checks and the real user path, report claims with evidence files |
-| `/ddd-lite:ripple` | map what else a change touches; report only real problems |
-| `/ddd-lite:reverify` | rerun every claim fresh, show all proof, ask for prod approval |
-| `/ddd-lite:diagnose` | reproduce a bug through the real user path and find the root cause |
-| `/ddd-lite:retro` | record causes, lessons, and structural fixes from a session |
-| `/ddd-lite:x` | turn a finished fix into an X-style post page that shows before vs after |
-| `/ddd-lite:setup` | prove python3 and git work before any mode runs |
+| `/ddd:loop` | full loop: grill itself when needed, ripple until clean, ask you only on serious decisions, build, verify once with a picture page, ask for prod approval |
+| `/ddd:grill` | decide if a grill is needed, answer its questions with rippled recommendations, ask the user only on serious decisions, then write the spec |
+| `/ddd:build` | implement, run checks, open a PR with evidence |
+| `/ddd:verify` | run checks and the real user path, report claims with evidence files |
+| `/ddd:ripple` | map what else a change touches; report only real problems |
+| `/ddd:reverify` | rerun every claim fresh, show all proof, ask for prod approval |
+| `/ddd:diagnose` | reproduce a bug through the real user path and find the root cause |
+| `/ddd:retro` | record causes, lessons, and structural fixes from a session |
+| `/ddd:x` | turn a finished fix into an X-style post page that shows before vs after |
+| `/ddd:setup` | prove python3 and git work before any mode runs |
 
 `loop` is the default for any change request; bug reports start in `diagnose`.
 
 ## The loop
 
-`loop` runs grill → build → verify → ripple without pausing. Ripple hits go back
-to grill and the cycle repeats until ripple is clean; then reverify reruns every
-claim and sends one `ready` record that asks for the production deploy. The loop
-has two stops: the grill questions at the start, and `ready` at the end.
+`loop` first decides whether a grill is needed; a simple, clear request skips it.
+In the grill the loop lists the open questions, recommends an answer to each, and
+ripples each recommendation. A safe one is adopted without asking you; only a
+serious decision comes to you. It then writes a spec and ripples it: a hit with a
+clear simple fix goes into the spec and the spec is rippled again, until a ripple
+adds nothing new.
+Then it builds, verifies once, and sends one `ready` record with a page that
+shows pictures of the thing working, a graph of what changed, and each ripple
+marked high or low impact.
+
+The loop stops only for a serious decision and `ready`. A
+serious decision replaces how a process works, cannot be undone, or is a ripple
+hit with no clear simple fix. Adding a check or a small step is decided for you
+and shown on the page. The loop never runs retro; you run `/ddd:retro` when you
+decide the work is done.
 
 ## How it runs
 
@@ -47,15 +58,37 @@ has two stops: the grill questions at the start, and `ready` at the end.
 - `lint.py` validates a reply before it is sent:
   `python3 lint.py reply <file>` checks required keys, closed status enums,
   line-length caps, and that `path` values exist on disk.
+  `lint.py spec <file>` rejects a spec with no outcome, no done list, or no
+  ripples section;
   `lint.py reflib <file>` enforces the reference-library format;
   `lint.py diff <file>` rejects added comments and custom fields without a
   domain prefix.
 - `setup.py` emits the setup-check record itself — the setup skill just runs it.
-- `retro.py add` writes lessons to `.ddd-lite/reference-library.md` in the repo and
+- `loop.py` enforces the order of the loop. Each step is recorded in
+  `<thread folder>/loop.json`: `start` (is a grill needed, and why), `question`,
+  `answer` (safe or serious, with what the ripple found), `decide` (the user's
+  call on a serious one), `ripple`, `build`, `verify`. A step out of order is
+  refused: no ripple while a question is unsettled, no build until a ripple of
+  the current spec adds nothing new, no verify before build, no pass after a
+  drift until the changed spec is rippled clean. `lint.py reply` rejects the
+  loop's `ready` record unless that ledger shows the loop finished. The tool
+  checks order and evidence; whether a decision is safe or serious is still
+  judged by the agent, and its reasons are in the ledger for you to review.
+- `retro.py add` writes lessons to `.ddd/reference-library.md` in the repo and
   undoes the write if the format check fails.
-- `x.py <spec.json> <out.html>` renders the X-style fix page; it rejects unknown
+- Proof is always a page. Every mode that shows proof (verify, reverify, build,
+  diagnose, and loop's `ready`) builds an X-style page with `/ddd:x` and names it
+  in its `page` field. `lint.py` rejects a proof record without one, or whose
+  page has no picture and no real output.
+- Every page draws a graph from its own data: what changed on the left, what it
+  touches on the right. High impact ripples are red and listed first.
+- `x.py <spec.json> <out.html>` renders the X-style page; it rejects unknown
   keys, missing images, crop boxes outside the image, sentences over 20 words,
-  and jargon words (it names the plain word to use).
+  jargon words (it names the plain word to use), and any `author` key — the poster
+  is always DDD.
+- `x.py index` rebuilds `<home>/index.html`, the one page that lists every thread.
+  Each `x.py` write under `<home>/threads/` refreshes it too, so you only refresh
+  that page to see new threads. `<home>` is `$DDD_HOME`, default `~/Documents/ddd`.
 - `trace-summary.py` builds the session record from an exported trace
   (`start.sh` runs it on exit).
 
@@ -72,7 +105,7 @@ See `coding-standards.md` for the full list.
 
 `clean-config.json` disables every config import source and cloud loading.
 `start.sh` launches a Devin CLI session with it and exports a timestamped trace
-to `~/Documents/ddd-lite-traces/` for review.
+to `~/Documents/ddd/traces/` for review.
 
 ## License
 

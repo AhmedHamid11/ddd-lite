@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ddd-lite retro writer. Subcommands: add <lesson-id> <summary> <body...> [--file PATH]."""
+"""ddd retro writer. Subcommands: add <lesson-id> <summary> <body...> [--file PATH]."""
 import datetime
 import os
 import re
@@ -18,7 +18,7 @@ def default_library_path():
                            capture_output=True, text=True)
     if probe.returncode != 0:
         return None
-    return os.path.join(probe.stdout.strip(), ".ddd-lite",
+    return os.path.join(probe.stdout.strip(), ".ddd",
                         "reference-library.md")
 
 

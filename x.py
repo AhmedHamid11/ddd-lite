@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders a fix write-up as an X-style post page. Usage: x.py <spec.json> <out.html>."""
+"""Renders a fix write-up as an X-style post page. Usage: x.py <spec.json> <out.html> | x.py index."""
 import datetime
 import html
 import json
@@ -7,11 +7,17 @@ import os
 import re
 import struct
 import sys
+import urllib.parse
 
-SPEC_KEYS = {"title", "date", "status", "author", "fixed", "changes", "media", "issue", "thread", "evidence"}
+POSTER = {"name": "DDD", "handle": "ddd"}
+INDEX_PAGE_SIZE = 25
+DEFAULT_DDD_HOME = os.path.join(os.path.expanduser("~"), "Documents", "ddd")
+SPEC_KEYS = {"title", "date", "status", "fixed", "changes", "media", "issue", "thread", "evidence", "ripples"}
 REQUIRED_SPEC_KEYS = {"title", "date", "fixed", "changes", "issue"}
 IMAGE_KEYS = {"src", "alt", "crop"}
 THREAD_KEYS = {"label", "text", "image", "code"}
+RIPPLE_KEYS = {"what", "impact", "fix"}
+IMPACT_ORDER = {"high": 0, "low": 1}
 
 
 MAX_WORDS_PER_SENTENCE = 20
@@ -54,6 +60,9 @@ def plain_language_problems_in_spec(spec):
     for index, post in enumerate(spec.get("thread") or []):
         if isinstance(post, dict):
             texts += [(f"thread[{index}].text", post.get("text", "")), (f"thread[{index}].label", post.get("label", ""))]
+    for index, ripple in enumerate(spec.get("ripples") or []):
+        if isinstance(ripple, dict):
+            texts += [(f"ripples[{index}].what", ripple.get("what", "")), (f"ripples[{index}].fix", ripple.get("fix", ""))]
     problems = []
     for where, text in texts:
         if isinstance(text, str):
@@ -188,6 +197,69 @@ def evidence_list_html(evidence, output_directory):
     return f'<ul class="files">{"".join(items)}</ul>'
 
 
+def ripples_by_impact(ripples):
+    if ripples is None:
+        return None
+    if not isinstance(ripples, list):
+        raise SpecError("ripples: expected a list")
+    for index, ripple in enumerate(ripples):
+        require_keys(ripple, RIPPLE_KEYS, RIPPLE_KEYS, f"ripples[{index}]")
+        if ripple["impact"] not in IMPACT_ORDER:
+            raise SpecError(f'ripples[{index}].impact: expected "high" or "low"')
+    return sorted(ripples, key=lambda ripple: IMPACT_ORDER[ripple["impact"]])
+
+
+def map_node_html(kind, tag, text):
+    return f'<div class="node {kind}"><span class="tag">{tag}</span>{inline_markup(text)}</div>'
+
+
+def change_map_html(title, changes, ripples):
+    changed = "".join(map_node_html("changed", "Changed", change["what"]) for change in changes)
+    if ripples is None:
+        touched = map_node_html("unknown", "Not recorded", "No check of what else this touches was recorded.")
+    elif not ripples:
+        touched = map_node_html("clear", "Clear", "Nothing else is affected.")
+    else:
+        touched = "".join(map_node_html(ripple["impact"], f'{ripple["impact"].capitalize()} impact', ripple["what"])
+                          for ripple in ripples)
+    return (f'<div class="map"><div class="map-side map-left">{changed}</div>'
+            f'<div class="map-hub">{html.escape(title)}</div>'
+            f'<div class="map-side map-right">{touched}</div></div>')
+
+
+def ripple_list_html(ripples):
+    if not ripples:
+        return ""
+    rows = "".join(
+        f'<div class="ripple {ripple["impact"]}"><span class="tag">{ripple["impact"].capitalize()} impact</span>'
+        f'<div class="ripple-what">{inline_markup(ripple["what"])}</div>'
+        f'<div class="ripple-fix">{inline_markup(ripple["fix"])}</div></div>' for ripple in ripples)
+    return f'<div class="ripples">{rows}</div>'
+
+
+def ripple_summary_html(ripples):
+    if not ripples:
+        return ""
+    high_count = sum(1 for ripple in ripples if ripple["impact"] == "high")
+    low_count = len(ripples) - high_count
+    return f"<p><b>{high_count} high impact</b>, {low_count} low impact. High ones come first.</p>"
+
+
+def map_post_html(title, changes, ripples, author, short_date):
+    body = ("<p>Left is what changed. Right is what else it touches.</p>"
+            f"{ripple_summary_html(ripples)}{change_map_html(title, changes, ripples)}{ripple_list_html(ripples)}")
+    return reply_html("What changed and what it touches", body, author, short_date)
+
+
+def reply_html(label, body, author, short_date):
+    return (f'<article class="post reply"><div class="rail"><div class="avatar">'
+            f'{html.escape(author["name"][:1].upper())}</div></div><div class="content">'
+            f'{context_html(label)}'
+            f'<div class="who"><span class="name">{html.escape(author["name"])}</span>'
+            f'<span class="handle">@{html.escape(author["handle"])} · {short_date}</span></div>'
+            f'<div class="text">{body}</div>{actions_html()}</div></article>')
+
+
 def thread_html(thread, author, issue, short_date, output_directory, evidence):
     if not isinstance(thread, list):
         raise SpecError("thread: expected a list")
@@ -205,13 +277,7 @@ def thread_html(thread, author, issue, short_date, output_directory, evidence):
             body += f'<pre>{html.escape(post["code"])}</pre>'
         if index == len(posts) - 1 and evidence:
             body += evidence_list_html(evidence, output_directory)
-        rendered.append(
-            f'<article class="post reply"><div class="rail"><div class="avatar">'
-            f'{html.escape(author["name"][:1].upper())}</div></div><div class="content">'
-            f'{context_html(post.get("label", ""))}'
-            f'<div class="who"><span class="name">{html.escape(author["name"])}</span>'
-            f'<span class="handle">@{html.escape(author["handle"])} · {short_date}</span></div>'
-            f'<div class="text">{body}</div>{actions_html()}</div></article>')
+        rendered.append(reply_html(post.get("label", ""), body, author, short_date))
     return "".join(rendered)
 
 
@@ -269,17 +335,51 @@ pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--c
 .files{margin:8px 0 0;padding:0;list-style:none} .files li{padding:4px 0;overflow-wrap:anywhere}
 .files a{color:var(--blue);text-decoration:none}
 a{color:inherit}
-@media (max-width:520px){.main .text{font-size:18px}.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:16px;color:var(--muted)}
+.pager a{color:var(--blue);font-weight:700;text-decoration:none}
+.back{display:flex;color:inherit}
+[hidden]{display:none!important}
+.banner{position:sticky;top:60px;z-index:3;margin:8px auto;width:max-content;max-width:90%;padding:10px 18px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.post.new{box-shadow:inset 4px 0 0 var(--blue)}
+.map{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;margin-top:10px}
+.map-side{display:flex;flex-direction:column;gap:8px}
+.map{--wire:color-mix(in srgb,var(--muted) 55%,transparent)}
+.map-left{border-right:2px solid var(--wire)} .map-right{border-left:2px solid var(--wire)}
+.node{position:relative;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.map-left .node{margin-right:18px} .map-right .node{margin-left:18px}
+.map-left .node:after,.map-right .node:before,.map-hub:before,.map-hub:after{content:"";position:absolute;top:50%;width:19px;height:2px;background:var(--wire)}
+.map-left .node:after{left:100%} .map-right .node:before{right:100%}
+.map-hub{position:relative;margin:0 18px;max-width:170px;padding:10px 12px;border-radius:12px;background:var(--blue);color:#fff;font-size:15px;font-weight:700;text-align:center}
+.map-hub:before{right:100%} .map-hub:after{left:100%}
+.node .tag,.ripple .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.node.changed{background:var(--green-bg)} .node.changed .tag,.node.clear .tag{color:var(--green)}
+.node.high,.ripple.high{background:var(--red-bg);border-color:var(--red)} .node.high .tag,.ripple.high .tag{color:var(--red)}
+.ripples{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.ripple{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.ripple-what{font-weight:600} .ripple-fix{color:var(--muted);font-size:15px}
+@media (max-width:520px){.main .text{font-size:18px}.pair{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}
+.map{grid-template-columns:1fr;gap:8px}.map-left,.map-right{border:none}.map .node{margin:0}.map-hub{margin:0;max-width:none}
+.map .node:before,.map .node:after,.map-hub:before,.map-hub:after{display:none}}
 """
 
 
-def render(spec, output_directory):
+BACK_ARROW = '<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>'
+
+
+def back_html(back_href):
+    if back_href is None:
+        return BACK_ARROW
+    return f'<a class="back" href="{html.escape(back_href)}" aria-label="Back to all threads">{BACK_ARROW}</a>'
+
+
+def render(spec, output_directory, back_href=None):
+    if isinstance(spec, dict) and "author" in spec:
+        raise SpecError("author: the poster is always DDD; remove this key")
     require_keys(spec, SPEC_KEYS, REQUIRED_SPEC_KEYS, "spec")
     problems = plain_language_problems_in_spec(spec)
     if problems:
         raise SpecError("writing is not plain enough:\n  " + "\n  ".join(problems))
-    author = spec.get("author", {"name": "Devin", "handle": "devin"})
-    require_keys(author, {"name", "handle"}, {"name", "handle"}, "author")
+    author = POSTER
     try:
         date = datetime.date.fromisoformat(spec["date"])
     except (TypeError, ValueError):
@@ -292,30 +392,149 @@ def render(spec, output_directory):
         f'<div class="text">{paragraphs(spec["fixed"])}</div>'
         f'{changes_html(spec["changes"])}{media_html(spec.get("media"), output_directory)}'
         f'<div class="meta">{long_date}{status_html}</div>{actions_html()}</article>')
-    replies = thread_html(spec.get("thread", []), author, spec["issue"], short_date, output_directory,
-                          spec.get("evidence") or [])
+    ripples = ripples_by_impact(spec.get("ripples"))
+    replies = (map_post_html(spec["title"], spec["changes"], ripples, author, short_date)
+               + thread_html(spec.get("thread", []), author, spec["issue"], short_date, output_directory,
+                             spec.get("evidence") or []))
     return (
         f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{html.escape(spec["title"])}</title><style>{STYLE}</style></head><body>'
         f'<div class="shell"><main class="col"><header class="top">'
-        f'<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Post</header>'
+        f'{back_html(back_href)}Post</header>'
         f'{main_post}<section class="thread">{replies}</section></main></div></body></html>\n')
 
 
+def ddd_home():
+    return os.path.abspath(os.environ.get("DDD_HOME") or DEFAULT_DDD_HOME)
+
+
+def threads_directory(home):
+    return os.path.join(home, "threads")
+
+
+def read_thread_summaries(home):
+    summaries = []
+    directory = threads_directory(home)
+    if not os.path.isdir(directory):
+        return summaries
+    for folder_name in os.listdir(directory):
+        folder = os.path.join(directory, folder_name)
+        if not (os.path.isfile(os.path.join(folder, "x-spec.json")) and os.path.isfile(os.path.join(folder, "x.html"))):
+            continue
+        try:
+            with open(os.path.join(folder, "x-spec.json")) as spec_file:
+                spec = json.load(spec_file)
+            datetime.date.fromisoformat(spec["date"])
+            rendered_at = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(folder, "x.html")))
+            summaries.append({"folder": folder_name, "title": str(spec["title"]), "date": spec["date"],
+                              "rendered_at": rendered_at, "status": str(spec.get("status", "")),
+                              "fixed": str(spec["fixed"])})
+        except (OSError, KeyError, TypeError, ValueError):
+            continue
+    summaries.sort(key=lambda summary: (summary["rendered_at"], summary["folder"]), reverse=True)
+    return summaries
+
+
+def index_post_html(summary):
+    status = f' · <span class="status">{html.escape(summary["status"])}</span>' if summary["status"] else ""
+    link = f'threads/{urllib.parse.quote(summary["folder"])}/x.html'
+    time_text = summary["rendered_at"].strftime("%H:%M")
+    return (f'<article class="post main" data-thread="{html.escape(summary["folder"])}">'
+            f'<div class="head">{head_html(POSTER)}</div>'
+            f'<div class="text"><p><a href="{link}"><b>{html.escape(summary["title"])}</b></a></p>'
+            f'{paragraphs(summary["fixed"])}</div>'
+            f'<div class="meta">{html.escape(summary["date"])} · {time_text}{status}</div></article>')
+
+
+def index_file_name(number):
+    return "index.html" if number == 1 else f"index-{number}.html"
+
+
+def pager_html(number, page_count):
+    newer = f'<a href="{index_file_name(number - 1)}">Newer</a>' if number > 1 else "<span></span>"
+    older = f'<a href="{index_file_name(number + 1)}">Older</a>' if number < page_count else "<span></span>"
+    return f'<nav class="pager">{newer}<span>Page {number} of {page_count}</span>{older}</nav>'
+
+
+NEW_THREAD_SCRIPT = """
+(function () {
+  var storageKey = "ddd-seen-threads";
+  var posts = Array.prototype.slice.call(document.querySelectorAll("article[data-thread]"));
+  var current = posts.map(function (post) { return post.getAttribute("data-thread"); });
+  var seen = null;
+  try { seen = JSON.parse(localStorage.getItem(storageKey)); } catch (error) { seen = null; }
+  localStorage.setItem(storageKey, JSON.stringify(current));
+  if (!Array.isArray(seen)) return;
+  var fresh = posts.filter(function (post) { return seen.indexOf(post.getAttribute("data-thread")) < 0; });
+  if (!fresh.length) return;
+  fresh.forEach(function (post) { post.classList.add("new"); });
+  var banner = document.getElementById("ddd-new-banner");
+  banner.textContent = fresh.length === 1 ? "1 new thread to view" : fresh.length + " new threads to view";
+  banner.hidden = false;
+  banner.addEventListener("click", function () {
+    banner.hidden = true;
+    fresh[0].scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+})();
+"""
+
+
+def index_html(summaries, number, page_count):
+    first = (number - 1) * INDEX_PAGE_SIZE
+    posts = "".join(index_post_html(summary) for summary in summaries[first:first + INDEX_PAGE_SIZE])
+    if not posts:
+        posts = '<article class="post"><div class="text"><p>No threads yet.</p></div></article>'
+    banner = ""
+    script = ""
+    if number == 1:
+        banner = '<div id="ddd-new-banner" class="banner" hidden></div>'
+        script = f"<script>{NEW_THREAD_SCRIPT}</script>"
+    return (
+        f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>DDD threads</title><style>{STYLE}</style></head><body>'
+        f'<div class="shell"><main class="col"><header class="top">DDD threads</header>'
+        f'{banner}{posts}{pager_html(number, page_count)}</main></div>{script}</body></html>\n')
+
+
+def write_index(home):
+    os.makedirs(home, exist_ok=True)
+    summaries = read_thread_summaries(home)
+    page_count = max(1, -(-len(summaries) // INDEX_PAGE_SIZE))
+    for number in range(1, page_count + 1):
+        with open(os.path.join(home, index_file_name(number)), "w") as index_file:
+            index_file.write(index_html(summaries, number, page_count))
+    for name in os.listdir(home):
+        match = re.fullmatch(r"index-(\d+)\.html", name)
+        if match and int(match.group(1)) > page_count:
+            os.remove(os.path.join(home, name))
+    return os.path.join(home, "index.html")
+
+
 def main():
-    if len(sys.argv) != 3:
-        print("usage: x.py <spec.json> <out.html>")
+    arguments = sys.argv[1:]
+    if arguments == ["index"]:
+        print(f"ok {write_index(ddd_home())}")
+        return
+    if len(arguments) != 2:
+        print("usage: x.py <spec.json> <out.html> | x.py index")
         sys.exit(2)
-    spec_path, output_path = sys.argv[1], sys.argv[2]
+    spec_path, output_path = arguments
     output_directory = os.path.dirname(os.path.abspath(output_path))
+    home = ddd_home()
+    in_threads = os.path.dirname(output_directory) == threads_directory(home)
     try:
-        page = render(json.load(open(spec_path)), output_directory)
+        page = render(json.load(open(spec_path)), output_directory, "../../index.html" if in_threads else None)
     except (SpecError, json.JSONDecodeError) as error:
         print(f"spec error: {error}")
         sys.exit(1)
     open(output_path, "w").write(page)
-    print(f"ok {os.path.abspath(output_path)}")
+    if in_threads:
+        print(f"ok {os.path.abspath(output_path)}")
+        print(f"index {write_index(home)}")
+    else:
+        print(f"ok {os.path.abspath(output_path)}")
 
 
 if __name__ == "__main__":

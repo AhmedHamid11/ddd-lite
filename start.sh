@@ -2,7 +2,7 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
-trace_dir="$HOME/Documents/ddd-lite-traces"
+trace_dir="$HOME/Documents/ddd/traces"
 mkdir -p "$trace_dir"
 trace="$trace_dir/session-$(date +%Y%m%d-%H%M%S).atif.json"
 

@@ -1,5 +1,78 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.5.0: the loop is enforced
+
+The loop's order is now checked by code. New `loop.py` records each step in
+`<thread folder>/loop.json` and refuses one taken out of order:
+
+- `start` must say whether a grill is needed, and why.
+- `ripple` is refused while a grill question has no ripple verdict, or a serious
+  one has no call from the user.
+- `build` is refused until a ripple of the spec as it now stands adds nothing new.
+- `verify` is refused before a build. `fail` reopens build. After `drift`, `pass`
+  is refused until the changed spec is rippled clean.
+
+`lint.py reply` rejects the loop's `ready` record unless the ledger beside its
+page shows the loop verified, the spec unchanged since its clean ripple, a claim
+for each "done looks like" line, and every ripple listed, high impact first.
+
+What code cannot check: whether a decision really is safe or serious. The tool
+requires a recorded verdict with what the ripple found, and the proof page links
+the ledger so you can review it. `loop.json` is written only by `loop.py`.
+
+## 2026-12-15 — ddd 2.4.1: the grill no longer stops to ask
+
+The loop first decides whether a grill is needed; a simple, clear request skips
+it. In the grill the loop answers its own questions: it writes a recommendation
+for each, ripples it, and adopts it when it is safe. Only a serious decision goes
+to the user. The loop now stops only for a serious decision and `ready`.
+
+## 2026-12-15 — ddd 2.4.0: grill first, ripple the spec, prove with pictures
+
+The loop changed shape. It opens by grilling for the outcome and what done looks
+like, unless the request already states both. It writes a spec to
+`<thread folder>/spec.md`, ripples it, folds clear fixes back in, and ripples
+again until nothing new turns up. Every recommendation it adopts is rippled
+first. Then it builds, verifies once, and sends `ready`. The post-build ripple
+and the second fresh rerun are gone from the loop; `/ddd:reverify` still runs on
+its own. The loop never runs retro.
+
+The loop stops mid-way only for a serious decision: one that replaces how a
+process works, cannot be undone, or is a ripple hit with no clear simple fix.
+Adding a check or a small step is decided and shown on the page.
+
+Ripple hits now carry `impact`, `high` or `low`. The `ready` record's
+`ripple_fixed` list became `ripples`, a list of `case`/`impact`/`fix`.
+
+Every x page draws a graph: what changed on the left, what it touches on the
+right, high impact in red and first. A page with no `ripples` key says the
+check was not recorded; an empty list says nothing else is affected.
+
+New `lint.py spec <file>` rejects a spec with no outcome, no done list, or no
+ripples section. `lint.py reply` rejects a proof record whose page has no
+picture and no real output.
+
+## 2026-12-15 — ddd 2.3.0: one short name, proof as pages, central index
+
+The plugin is now `ddd`: commands are `/ddd:<mode>` (was `/ddd-lite:<mode>`).
+The GitHub repo keeps its name, `AhmedHamid11/ddd-lite`.
+
+Every mode that shows proof (`verify`, `reverify`, `build`, `diagnose`, and
+`loop`'s `ready`) now builds an x page and names it in `page`. `lint.py` rejects
+a proof record without one, or whose page has no `x-spec.json` beside it.
+
+Thread pages live in `<home>/threads/<date>-<short-name>/`, where `<home>` is
+`$DDD_HOME` or `~/Documents/ddd`. `x.py` refreshes `<home>/index.html` on every
+write, so refreshing that one page shows new threads. `x.py index` rebuilds it
+by hand. The poster is always DDD; an `author` key is rejected.
+
+The arrow at the top of a thread page now links back to the all-threads page.
+The all-threads page shows a blue banner for threads added since your last
+visit, and marks each new thread with a blue edge. Index pages hold 25 threads
+each, with Newer and Older links, and show each thread's render time.
+
+Per-repo reference library moved to `.ddd/`; traces to `~/Documents/ddd/traces/`.
+
 ## 2026-12-14 — x pages: plainer words, wider view
 
 `x.py` now refuses writing that is not plain: sentences over 20 words, and
