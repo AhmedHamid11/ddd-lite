@@ -17,10 +17,11 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
   "modes": {
     "loop": {
       "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
-      "ready": { "outcome": "line", "rounds": ["line"], "changed": ["line"],
+      "ready": { "outcome": "line", "rounds": ["line"],
+                 "atoms": [{ "atom": "line", "pr": "line" }],
                  "claims": [{ "claim": "line", "evidence": "path" }],
                  "ripples": [{ "case": "line", "impact": ["enum", "high", "low"], "fix": "line" }],
-                 "pr": "line", "approve": "line", "page": "page" },
+                 "approve": "line", "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
@@ -38,9 +39,10 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
       "answering": { "answer": ["line"] }
     },
     "build": {
-      "pr_open": { "outcome": "line", "scope": "line", "changed": ["line"],
+      "pr_open": { "outcome": "line", "scope": "line",
+                   "atoms": [{ "atom": "line", "pr": "line" }],
                    "checks": [{ "name": "line", "before": "line", "after": "line" }],
-                   "proof": "path", "pr": "line", "open_decisions": ["line"], "page": "page" },
+                   "proof": "path", "open_decisions": ["line"], "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" },
       "answering": { "answer": ["line"] }
     },
@@ -105,7 +107,7 @@ Every step is recorded with `python3 <root>/loop.py <step> <thread folder> ...` 
 5. **Ripple the spec** — map what else the spec touches. Each hit gets an impact, `high` or `low` (rule 7). A hit with a clear simple fix: put the fix in the spec and ripple again. A hit with no clear fix, or a serious decision: back to the user. Repeat spec → ripple until a ripple adds nothing new. Record each round: `loop.py ripple <folder>`. It refuses while a question is unsettled or the spec fails its check, and it counts a round as clean when the spec lists no hit that an earlier round has not seen.
 6. **Build** — make the change the spec describes. Take the lazy path: the simplest change that keeps code quality high. First run `loop.py build <folder>`: it refuses until the last ripple of the spec as it now stands added nothing new.
 7. **Verify** — once, after the build. Run the checks and exercise the real user path end to end, taking pictures as you go. If the build went beyond the spec, update the spec and ripple the difference first. A failed check goes back to build. Record the result: `loop.py verify <folder> pass|fail|drift`. `fail` reopens build; `drift` means the build went beyond the spec, and `pass` is then refused until the updated spec is rippled clean. Then build the proof page (rule 12).
-8. **Ready** — send one `ready` record. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence. Lint rejects the record unless `loop.json` beside the page shows the loop verified, the spec unchanged since its clean ripple, a claim for each done line, and every ripple listed.
+8. **Ready** — send one `ready` record. `atoms` has one entry for each spec atom, each naming the atom and its PR link. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence. Lint rejects the record unless `loop.json` beside the page shows the loop verified, the spec unchanged since its clean ripple, an atom entry for each spec atom, a claim for each done line, and every ripple listed.
 
 The loop stops only for a serious decision and `ready`. It never runs retro; the user runs `/ddd:retro` when they decide the work is done.
 
@@ -119,7 +121,7 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 6. Production deploy waits for the user's approval of `ready`. Approval covers everything listed in that record — deploy it all without asking again. If the user says "deploy everything", that is the approval.
 7. Ripple reports hits only, each with an impact. `high`: it changes what someone sees or does, touches their data, or is hard to undo. `low`: it stays contained and the fix is simple. Areas checked and found clean go in `checked`, one short line each, with no explanation. Never list a case just to prove it is fine.
 8. Plain language. Every line must make sense to a non-technical reader. Name things by what they do, not by internal labels. If a label is unavoidable ("card 2", a ticket number), define it the first time it appears.
-9. Build opens a PR unless the user forbids it or the repo has no remote; then `pr` says why.
+9. Build opens one PR per atom unless the user forbids PRs or the repo has no remote; then each atom's `pr` says why.
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
 11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd/reference-library.md`, checks the format, and undoes the write if the check fails.
 12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output.

@@ -204,15 +204,16 @@ class TestVerify(LoopCase):
 
 
 class TestReadyRecord(LoopCase):
-    def record(self, claims=2, impacts=("high", "low")):
+    def record(self, claims=2, impacts=("high", "low"), atoms=2):
         page = os.path.join(self.folder, "x.html")
         open(page, "w").write("<html></html>")
         with open(os.path.join(self.folder, "x-spec.json"), "w") as page_spec_file:
             json.dump({"thread": [{"text": "It ran.", "code": "ok"}]}, page_spec_file)
-        return {"mode": "loop", "status": "ready", "outcome": "done", "rounds": ["one"], "changed": ["card"],
+        return {"mode": "loop", "status": "ready", "outcome": "done", "rounds": ["one"],
+                "atoms": [{"atom": f"atom {number}", "pr": "a pr"} for number in range(atoms)],
                 "claims": [{"claim": f"claim {number}", "evidence": LINT} for number in range(claims)],
                 "ripples": [{"case": "a case", "impact": impact, "fix": "a fix"} for impact in impacts],
-                "pr": "none", "approve": "ok?", "page": page}
+                "approve": "ok?", "page": page}
 
     def lint(self, record):
         reply_path = os.path.join(self.tmp.name, "reply.json")
@@ -253,6 +254,14 @@ class TestReadyRecord(LoopCase):
         result = self.lint(self.record(claims=1))
         self.assertEqual(result.returncode, 1)
         self.assertIn("2 done lines but 1 claims", result.stdout)
+
+    def test_ready_needs_an_atom_entry_for_each_spec_atom(self):
+        self.reach_clean_ripple()
+        self.passes("build")
+        self.passes("verify", "pass")
+        result = self.lint(self.record(atoms=1))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("the spec lists 2 atoms but the record has 1", result.stdout)
 
     def test_ready_must_list_every_ripple_high_first(self):
         self.reach_clean_ripple()
