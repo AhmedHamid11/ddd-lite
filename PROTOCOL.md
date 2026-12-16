@@ -4,7 +4,7 @@
 
 Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:reverify`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`, `/ddd:harvest`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
-A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record. Unclear input → `questioning`.
+A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines. Unclear input → `questioning`.
 
 Background helpers cannot talk to the user, so you speak for them. While any helper you started is still running, do not end the turn unless you are at a real stop. Wait in chunks of at most 10 minutes (for example a blocking read with a 600-second timeout). After each chunk, post a one-line status update: what is running, how long it has run, and the latest sign of progress. Then wait again. This holds in every mode.
 

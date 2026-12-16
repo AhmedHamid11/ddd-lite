@@ -57,7 +57,8 @@ decide the work is done.
 
 - A turn that delivers a mode's result, asks for a decision, or stops ends with
   exactly one JSON record inside a ```` ```json ```` code fence, with nothing
-  after it. A question from you gets a plain-words answer with no record.
+  after it. A question from you gets a plain-words answer with no record: 3 to 5
+  short lines, the answer first, one next step last.
   Mid-turn, between tool calls, a one-line plain status update is fine; it
   never ends the turn. The schema lives in `PROTOCOL.md` as a ```json block.
 - Background helpers cannot talk to you, so the agent speaks for them: while a
