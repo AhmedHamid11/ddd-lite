@@ -70,7 +70,7 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
       "recorded": { "causes": [{ "cause": "line",
                                  "kind": ["enum", "navigation", "missing-check", "unclear-standard",
                                           "tool-friction", "missing-access", "bad-instructions"] }],
-                    "lessons": ["line"], "structural_fixes": ["line"] },
+                    "lessons": ["line"], "structural_fixes": ["line"], "harvest_due": "bool" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "x": {
@@ -115,7 +115,7 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 8. Plain language. Every line must make sense to a non-technical reader. Name things by what they do, not by internal labels. If a label is unavoidable ("card 2", a ticket number), define it the first time it appears.
 9. Build opens one PR per atom unless the user forbids PRs or the repo has no remote; then each atom's `pr` says why.
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
-11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd/reference-library.md`, checks the format, and undoes the write if the check fails.
+11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. They land in the shared learning file `<home>/learning.json`, and the readable `<home>/learning.md` is rewritten on every write.
 12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output. A change with nothing that runs (wording or docs only) may skip the page: set `page` to `none: <why>`. A change to agent behaviour (skills, rules, hooks) runs: prove it with a live session test (see `realcheck.py`).
 13. `loop.json` is written only by `loop.py` — never by hand, and never to get past a refusal. Record a verdict only after doing the ripple it reports.
 14. Helpers: give each helper its own files and name what it must not touch. Work that depends on other work runs after it, never beside it.
@@ -135,7 +135,7 @@ Standalone `/ddd:grill` runs loop steps 1 to 3 and stops with `spec_ready`.
 
 ## retro
 
-Look back over the session: what slowed or misled the work, and why. Each cause gets one `kind`. Save every lesson that will help a future session with `retro.py add` (rule 11): a short id, a one-line summary, at most 8 body lines. The loop reads lessons at step 1. `structural_fixes` names changes to tools, checks, or docs that stop the cause from recurring.
+Look back over the session: what slowed or misled the work, and why. Each cause gets one `kind`. Save every lesson that will help a future session with `retro.py add` (rule 11): a short id, a one-line summary, at most 8 body lines. The loop reads lessons at step 1. `structural_fixes` names changes to tools, checks, or docs that stop the cause from recurring. `harvest_due` comes from `retro.py`'s output; when it is true, tell the user plainly that lessons wait for a harvest.
 
 ## x
 
