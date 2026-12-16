@@ -216,7 +216,7 @@ class TestReadyRecord(LoopCase):
                 "atoms": [{"atom": f"atom {number}", "pr": "a pr"} for number in range(atoms)],
                 "claims": [{"claim": f"claim {number}", "evidence": LINT} for number in range(claims)],
                 "ripples": [{"case": "a case", "impact": impact, "fix": "a fix"} for impact in impacts],
-                "approve": "ok?", "page": page}
+                "approve": "ok?", "page": page, "thread": self.folder}
 
     def lint(self, record):
         reply_path = os.path.join(self.tmp.name, "reply.json")
@@ -227,7 +227,18 @@ class TestReadyRecord(LoopCase):
         os.makedirs(self.folder)
         result = self.lint(self.record())
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no loop.json beside the page", result.stdout)
+        self.assertIn("no loop.json beside the thread", result.stdout)
+
+    def test_ready_with_a_thread_without_a_ledger_is_rejected(self):
+        os.makedirs(self.folder)
+        self.reach_clean_ripple()
+        self.passes("build")
+        self.passes("verify", "pass")
+        record = self.record()
+        record["thread"] = self.tmp.name
+        result = self.lint(record)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no loop.json beside the thread", result.stdout)
 
     def test_ready_before_verify_is_rejected(self):
         self.reach_clean_ripple()
@@ -248,7 +259,7 @@ class TestReadyRecord(LoopCase):
         open(os.path.join(self.folder, "loop.json"), "w").write("{not a ledger")
         result = self.lint(self.record())
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no loop.json beside the page", result.stdout)
+        self.assertIn("no loop.json beside the thread", result.stdout)
 
     def test_ready_needs_a_claim_for_each_done_line(self):
         self.reach_clean_ripple()
