@@ -30,10 +30,12 @@ def main():
                  "--respect-workspace-trust", "false", "--export", export_path],
                 cwd=workdir, capture_output=True, text=True, timeout=minutes * 60)
         except subprocess.TimeoutExpired:
-            open(stdout_path, "w").write("")
+            with open(stdout_path, "w") as out_file:
+                out_file.write("")
             print(f"devin session did not finish in {minutes} minutes")
             sys.exit(1)
-    open(stdout_path, "w").write(result.stdout + result.stderr)
+    with open(stdout_path, "w") as out_file:
+        out_file.write(result.stdout + result.stderr)
     print(stdout_path)
     print(export_path)
     sys.exit(result.returncode)

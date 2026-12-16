@@ -41,9 +41,14 @@ class TestXPage(unittest.TestCase):
     def render(self):
         spec_path = os.path.join(self.folder.name, "x-spec.json")
         output_path = os.path.join(self.folder.name, "x.html")
-        json.dump(self.spec, open(spec_path, "w"))
+        with open(spec_path, "w") as f:
+            json.dump(self.spec, f)
         result = subprocess.run([sys.executable, X, spec_path, output_path], capture_output=True, text=True)
-        page = open(output_path).read() if os.path.exists(output_path) else ""
+        if os.path.exists(output_path):
+            with open(output_path) as f:
+                page = f.read()
+        else:
+            page = ""
         return result, page
 
     def test_renders_before_after_and_thread(self):
@@ -128,7 +133,8 @@ class TestXPage(unittest.TestCase):
         record = {"mode": "x", "status": "posted", "page": os.path.join(self.folder.name, "x.html"),
                   "fixed": "card shows once", "before": "$2,387.70", "after": "$1,193.85"}
         reply_path = os.path.join(self.folder.name, "reply.json")
-        open(reply_path, "w").write("```json\n" + json.dumps(record) + "\n```\n")
+        with open(reply_path, "w") as f:
+            f.write("```json\n" + json.dumps(record) + "\n```\n")
         result = subprocess.run([sys.executable, LINT, "reply", reply_path], capture_output=True, text=True)
         self.assertEqual(result.stdout.strip(), "ok", result.stdout)
 
@@ -217,15 +223,18 @@ class TestIndex(unittest.TestCase):
                 "issue": "It was wrong."}
         if status:
             spec["status"] = status
-        json.dump(spec, open(os.path.join(folder, "x-spec.json"), "w"))
-        open(os.path.join(folder, "x.html"), "w").write("<html></html>")
+        with open(os.path.join(folder, "x-spec.json"), "w") as f:
+            json.dump(spec, f)
+        with open(os.path.join(folder, "x.html"), "w") as f:
+            f.write("<html></html>")
         return folder
 
     def run_x(self, *arguments):
         return subprocess.run([sys.executable, X, *arguments], capture_output=True, text=True, env=self.env)
 
     def index_text(self):
-        return open(os.path.join(self.home.name, "index.html")).read()
+        with open(os.path.join(self.home.name, "index.html")) as f:
+            return f.read()
 
     def test_empty_home_has_no_threads_message(self):
         result = self.run_x("index")
@@ -247,9 +256,9 @@ class TestIndex(unittest.TestCase):
         folder = self.write_thread("2026-12-14-first", "2026-12-14", "First fix", "It works now.")
         spec_path = os.path.join(folder, "x-spec.json")
         page_path = os.path.join(folder, "x.html")
-        json.dump({"title": "First fix", "date": "2026-12-14", "fixed": "It works now.",
-                   "changes": [{"what": "Total", "before": "$1", "after": "$2"}], "issue": "It was wrong."},
-                  open(spec_path, "w"))
+        with open(spec_path, "w") as f:
+            json.dump({"title": "First fix", "date": "2026-12-14", "fixed": "It works now.",
+                       "changes": [{"what": "Total", "before": "$1", "after": "$2"}], "issue": "It was wrong."}, f)
         result = subprocess.run([sys.executable, X, spec_path, page_path], capture_output=True, text=True, env=self.env)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("First fix", self.index_text())
@@ -258,8 +267,9 @@ class TestIndex(unittest.TestCase):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)
         spec_path = os.path.join(outside.name, "x-spec.json")
-        json.dump({"title": "Loose", "date": "2026-12-14", "fixed": "Loose.", "changes": [{"what": "a", "before": "b", "after": "c"}],
-                   "issue": "Loose."}, open(spec_path, "w"))
+        with open(spec_path, "w") as f:
+            json.dump({"title": "Loose", "date": "2026-12-14", "fixed": "Loose.", "changes": [{"what": "a", "before": "b", "after": "c"}],
+                       "issue": "Loose."}, f)
         result = subprocess.run([sys.executable, X, spec_path, os.path.join(outside.name, "x.html")],
                                 capture_output=True, text=True, env=self.env)
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -267,7 +277,8 @@ class TestIndex(unittest.TestCase):
 
     def test_broken_thread_is_skipped(self):
         folder = self.write_thread("2026-12-14-broken", "2026-12-14", "Broken fix", "Fine.")
-        open(os.path.join(folder, "x-spec.json"), "w").write("{not json")
+        with open(os.path.join(folder, "x-spec.json"), "w") as f:
+            f.write("{not json")
         self.write_thread("2026-12-14-good", "2026-12-14", "Good fix", "Fine too.")
         result = self.run_x("index")
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -284,8 +295,10 @@ class TestIndex(unittest.TestCase):
             self.write_thread(f"2026-12-14-fix-{number:02d}", "2026-12-14", f"Fix {number:02d}", "Fine.")
         result = self.run_x("index")
         self.assertEqual(result.returncode, 0, result.stdout)
-        first = open(os.path.join(self.home.name, "index.html")).read()
-        second = open(os.path.join(self.home.name, "index-2.html")).read()
+        with open(os.path.join(self.home.name, "index.html")) as f:
+            first = f.read()
+        with open(os.path.join(self.home.name, "index-2.html")) as f:
+            second = f.read()
         self.assertEqual(first.count('<article class="post main"'), 25)
         self.assertEqual(second.count('<article class="post main"'), 1)
         self.assertIn('href="index-2.html">Older</a>', first)
@@ -297,25 +310,30 @@ class TestIndex(unittest.TestCase):
         folder = self.write_thread("2026-12-14-linked", "2026-12-14", "Linked fix", "Fine.")
         result = self.run_x(os.path.join(folder, "x-spec.json"), os.path.join(folder, "x.html"))
         self.assertEqual(result.returncode, 0, result.stdout)
-        page = open(os.path.join(folder, "x.html")).read()
+        with open(os.path.join(folder, "x.html")) as f:
+            page = f.read()
         self.assertIn('<a class="back" href="../../index.html"', page)
 
     def test_standalone_page_has_no_back_link(self):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)
         spec_path = os.path.join(outside.name, "x-spec.json")
-        json.dump({"title": "Loose", "date": "2026-12-14", "fixed": "Loose.", "changes": [{"what": "a", "before": "b", "after": "c"}],
-                   "issue": "Loose."}, open(spec_path, "w"))
+        with open(spec_path, "w") as f:
+            json.dump({"title": "Loose", "date": "2026-12-14", "fixed": "Loose.", "changes": [{"what": "a", "before": "b", "after": "c"}],
+                       "issue": "Loose."}, f)
         page_path = os.path.join(outside.name, "x.html")
         self.run_x(spec_path, page_path)
-        self.assertNotIn("index.html", open(page_path).read())
+        with open(page_path) as f:
+            self.assertNotIn("index.html", f.read())
 
     def test_only_first_index_page_has_new_thread_banner(self):
         for number in range(26):
             self.write_thread(f"2026-12-14-fix-{number:02d}", "2026-12-14", f"Fix {number:02d}", "Fine.")
         self.run_x("index")
-        first = open(os.path.join(self.home.name, "index.html")).read()
-        second = open(os.path.join(self.home.name, "index-2.html")).read()
+        with open(os.path.join(self.home.name, "index.html")) as f:
+            first = f.read()
+        with open(os.path.join(self.home.name, "index-2.html")) as f:
+            second = f.read()
         self.assertIn('id="ddd-new-banner"', first)
         self.assertIn("ddd-seen-threads", first)
         self.assertNotIn("ddd-new-banner", second)

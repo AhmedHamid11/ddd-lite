@@ -549,11 +549,14 @@ def main():
     home = ddd_home()
     in_threads = os.path.dirname(output_directory) == threads_directory(home)
     try:
-        page = render(json.load(open(spec_path)), output_directory, "../../index.html" if in_threads else None)
+        with open(spec_path) as spec_file:
+            spec_data = json.load(spec_file)
+        page = render(spec_data, output_directory, "../../index.html" if in_threads else None)
     except (SpecError, json.JSONDecodeError) as error:
         print(f"spec error: {error}")
         sys.exit(1)
-    open(output_path, "w").write(page)
+    with open(output_path, "w") as out_file:
+        out_file.write(page)
     if in_threads:
         print(f"ok {os.path.abspath(output_path)}")
         print(f"index {write_index(home)}")

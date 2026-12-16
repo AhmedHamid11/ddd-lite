@@ -69,7 +69,9 @@ class TestRecord(KeepGoingCase):
     def test_writes_the_ledger_path_under_the_session(self):
         self.start_loop()
         session_file = os.path.join(self.env["PLUGIN_DATA"], "sessions", "s1")
-        self.assertEqual(json.load(open(session_file)),
+        with open(session_file) as f:
+            stored = json.load(f)
+        self.assertEqual(stored,
                          {"ledger": os.path.join(self.folder, "loop.json"), "prompt_id": "p1"})
 
     def test_no_ledger_line_writes_nothing(self):

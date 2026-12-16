@@ -14,7 +14,7 @@ import os, sys, time
 if os.environ.get("DEVIN_SLEEP"):
     time.sleep(float(os.environ["DEVIN_SLEEP"]))
 args = sys.argv[1:]
-open(args[args.index("--export") + 1], "w").write("{}")
+with open(args[args.index("--export") + 1], "w") as f: f.write("{}")
 print("fake devin ran in " + os.getcwd())
 sys.exit(int(os.environ.get("DEVIN_EXIT", "0")))
 """
@@ -40,7 +40,8 @@ class RealCheckCase(unittest.TestCase):
     def test_saves_stdout_and_the_export_and_mirrors_the_exit_code(self):
         result = self.run_check()
         self.assertEqual(result.returncode, 0, result.stderr)
-        stdout = open(os.path.join(self.out, "stdout.txt")).read()
+        with open(os.path.join(self.out, "stdout.txt")) as f:
+            stdout = f.read()
         self.assertIn("fake devin ran", stdout)
         self.assertTrue(os.path.exists(os.path.join(self.out, "run.json")))
 

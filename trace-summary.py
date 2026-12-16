@@ -16,7 +16,8 @@ def first_line(s):
 
 
 def main(path, print_only):
-    data = json.load(open(path))
+    with open(path) as trace_file:
+        data = json.load(trace_file)
     steps = data.get("steps", [])
     calls = []
     for s in steps:
@@ -95,7 +96,8 @@ def main(path, print_only):
         print(out_text)
         return
     out = re.sub(r"\.json$", "", path) + ".record.json"
-    open(out, "w").write(out_text + "\n")
+    with open(out, "w") as out_file:
+        out_file.write(out_text + "\n")
     print(out)
 
 

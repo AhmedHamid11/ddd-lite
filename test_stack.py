@@ -49,7 +49,8 @@ class StackCase(unittest.TestCase):
                               capture_output=True, text=True)
 
     def calls(self):
-        return open(self.log).read().splitlines()
+        with open(self.log) as f:
+            return f.read().splitlines()
 
     def views(self):
         return {"1": {"headRefName": "a1", "baseRefName": "main", "state": "OPEN"},
