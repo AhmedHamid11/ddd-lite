@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.9.0: harvest, one learning file, a leaner loop
+
+Every lesson lands in one shared learning file. New `/ddd:harvest` gathers old
+repo retro files, groups the loop lessons into themes with fixes, and the loop
+reads its repo's lessons at the start. User questions get plain answers with no
+record; one ripple is enough; only serious questions are recorded; a change
+with nothing that runs can skip the proof page by saying why. New tools:
+`stack.py merge` merges a PR stack in order, `realcheck.py` runs a live session
+test and saves the transcript.
+
 ## 2026-12-15 — ddd 2.8.0: updates every 10 minutes while helpers work
 
 Background helpers cannot talk to you, so the agent now speaks for them: while
