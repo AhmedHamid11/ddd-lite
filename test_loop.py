@@ -68,7 +68,6 @@ class LoopCase(unittest.TestCase):
         self.passes("start", "no", "The request states the outcome and what done is.")
         self.write_spec(ripples)
         self.passes("ripple")
-        self.passes("ripple")
 
 
 class TestGrill(LoopCase):
@@ -134,21 +133,19 @@ class TestRippleAndBuild(LoopCase):
         self.write_spec()
         self.refuses("the spec has not been rippled", "build")
 
-    def test_build_refused_until_a_ripple_adds_nothing_new(self):
+    def test_build_is_allowed_after_one_ripple(self):
         self.passes("start", "no", "Simple and clear.")
         self.write_spec(HIGH_RIPPLE)
-        self.assertIn("1 new hits; ripple the spec again", self.passes("ripple"))
-        self.refuses("the last ripple added 1 new hits", "build")
-        self.write_spec(HIGH_RIPPLE + LOW_RIPPLE)
-        self.assertIn("1 new hits", self.passes("ripple"))
-        self.refuses("the last ripple added 1 new hits", "build")
-        self.assertIn("nothing new; build is allowed", self.passes("ripple"))
+        self.assertIn("ripple recorded; build is allowed", self.passes("ripple"))
         self.passes("build")
 
-    def test_first_ripple_with_no_hits_is_clean(self):
+    def test_build_refused_when_the_spec_is_newer_than_its_ripple(self):
         self.passes("start", "no", "Simple and clear.")
-        self.write_spec()
-        self.assertIn("nothing new", self.passes("ripple"))
+        self.write_spec(HIGH_RIPPLE)
+        self.passes("ripple")
+        self.write_spec(HIGH_RIPPLE + LOW_RIPPLE)
+        self.refuses("the spec changed since its last ripple", "build")
+        self.passes("ripple")
         self.passes("build")
 
     def test_build_refused_when_spec_changed_after_its_ripple(self):
@@ -178,9 +175,7 @@ class TestVerify(LoopCase):
         self.passes("verify", "drift")
         self.refuses("update the spec and ripple it before verify can pass", "verify", "pass")
         self.write_spec(HIGH_RIPPLE + LOW_RIPPLE + "- low | The build also touched the footer | Footer left as built\n")
-        self.passes("ripple")
-        self.refuses("the last ripple added 1 new hits", "verify", "pass")
-        self.assertIn("nothing new; verify can pass", self.passes("ripple"))
+        self.assertIn("ripple recorded; verify can pass", self.passes("ripple"))
         self.assertIn("verified", self.passes("verify", "pass"))
 
     def test_spec_changed_after_build_must_be_recorded_as_drift(self):
