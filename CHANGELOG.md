@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-16 — ddd 2.10.0: philosophize
+
+New `/ddd:philosophize` audits a codebase with the five passes in order —
+question, delete, simplify, speed up, automate. Each pass audits only what the
+passes before it left standing. It never edits: it reports the change list with
+a ripple for each change — what it touches and could break — plus a verdict on
+how the audit went, a `why` for every change, a `workflow` line answering how
+much the user's workflow improves, and metrics that name the place each number
+improves — then waits for approval. `lint.py` rejects a report whose passes are missing or
+out of order, whose changes are not in pass order, whose high-impact changes
+are not listed first within a pass, or that names no metrics.
+
 ## 2026-12-16 — ddd 2.9.1: short replies
 
 Plain answers are 3 to 5 short lines: the answer first, one next step last.

@@ -200,6 +200,60 @@ class TestReply(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("not in", r.stdout)
 
+    def philosophize_record(self):
+        return {"mode": "philosophize", "status": "reported", "target": "billing",
+                "verdict": "found fat to cut; nothing needs to come back",
+                "workflow": "fewer paths to learn, same steps for the user",
+                "passes": [{"pass": p, "finding": "checked"} for p in
+                           ["question", "delete", "simplify", "speed-up", "automate"]],
+                "changes": [{"change": "drop the old export path", "pass": "delete",
+                             "why": "one path instead of two means less to keep working",
+                             "impact": "high", "breaks": "the nightly export"},
+                            {"change": "merge the two fee tables", "pass": "simplify",
+                             "why": "one place to fix fees",
+                             "impact": "low", "breaks": "nothing"}],
+                "metrics": [{"metric": "lines of code", "where": "billing module",
+                             "before": "4,200", "expect": "about 3,000"}],
+                "approve": "Apply the listed changes?"}
+
+    def test_philosophize_reported_ok(self):
+        r = run_lint("reply", write_reply(self.philosophize_record()))
+        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+
+    def test_philosophize_passes_out_of_order_fail(self):
+        rec = self.philosophize_record()
+        rec["passes"][0], rec["passes"][1] = rec["passes"][1], rec["passes"][0]
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("passes: run all five in order", r.stdout)
+        rec["passes"] = rec["passes"][:4]
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+
+    def test_philosophize_changes_out_of_pass_order_fail(self):
+        rec = self.philosophize_record()
+        rec["changes"] = [rec["changes"][1], rec["changes"][0]]
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("changes: list them in pass order", r.stdout)
+
+    def test_philosophize_high_impact_first_within_a_pass(self):
+        rec = self.philosophize_record()
+        rec["changes"] = [{"change": "a", "pass": "delete", "why": "w",
+                           "impact": "low", "breaks": "n"},
+                          {"change": "b", "pass": "delete", "why": "w",
+                           "impact": "high", "breaks": "n"}]
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("high impact first", r.stdout)
+
+    def test_philosophize_needs_at_least_one_metric(self):
+        rec = self.philosophize_record()
+        rec["metrics"] = []
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("metrics", r.stdout)
+
 
 class TestSpec(unittest.TestCase):
     def test_good_spec_ok(self):
