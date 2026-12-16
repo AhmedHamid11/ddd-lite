@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 — ddd 2.7.0: the loop keeps going until a real stop
+
+The loop no longer halts mid-work waiting for you to type "continue". A turn
+ends only with a ddd record; a one-line status update mid-turn is fine. A new
+plugin hook watches each loop step's ledger, and a stop hook sends an
+unfinished loop back to work when a turn ends without a record — once per
+halt, so a second halt goes through and you can always stop it. The hooks
+fail open; the wording is the backup.
+
 ## 2026-12-15 — ddd 2.6.0: atomic changes, one PR per atom
 
 Every spec now needs an `## Atoms` section: one line for each atom, the smallest
