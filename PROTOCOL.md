@@ -4,11 +4,11 @@
 
 Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:reverify`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
-Every turn ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. The user asks a question → `answering`. Unclear input → `questioning`.
+A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record. Unclear input → `questioning`.
 
 Background helpers cannot talk to the user, so you speak for them. While any helper you started is still running, do not end the turn unless you are at a real stop. Wait in chunks of at most 10 minutes (for example a blocking read with a 600-second timeout). After each chunk, post a one-line status update: what is running, how long it has run, and the latest sign of progress. Then wait again. This holds in every mode.
 
-Validate before sending: write the record to `/tmp/ddd-reply.json`, then run `python3 <root>/lint.py reply /tmp/ddd-reply.json`. `answering` and `questioning` records may skip lint. Every other variant must lint clean.
+Validate before sending: write the record to `/tmp/ddd-reply.json`, then run `python3 <root>/lint.py reply /tmp/ddd-reply.json`. `questioning` records may skip lint. Every other variant must lint clean.
 
 ## schema
 
@@ -24,36 +24,31 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
                  "claims": [{ "claim": "line", "evidence": "path" }],
                  "ripples": [{ "case": "line", "impact": ["enum", "high", "low"], "fix": "line" }],
                  "approve": "line", "page": "page" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "grill": {
       "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
       "spec_ready": { "spec_path": "path" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "diagnose": {
       "diagnosed": { "expected": "line", "actual": "line", "record": "line", "path": "line",
                      "root_cause": "line", "proof": "path", "blast_radius": ["line"],
                      "smallest_fix": "line", "page": "page" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "build": {
       "pr_open": { "outcome": "line", "scope": "line",
                    "atoms": [{ "atom": "line", "pr": "line" }],
                    "checks": [{ "name": "line", "before": "line", "after": "line" }],
                    "proof": "path", "open_decisions": ["line"], "page": "page" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "ripple": {
       "mapped": { "change": "line",
                   "hits": [{ "case": "line", "impact": ["enum", "high", "low"], "fix": "line" }],
                   "checked": ["line"] },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "verify": {
       "passed": { "doctor": "bool", "claims": [{ "claim": "line", "evidence": "path" }],
@@ -62,29 +57,25 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
                   "bugs": ["line"], "cleanup": "line", "page": "page" },
       "inconclusive": { "doctor": "bool", "claims": [{ "claim": "line", "evidence": "path" }],
                         "bugs": ["line"], "cleanup": "line", "page": "page" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "reverify": {
       "ready": { "outcome": "line", "claims": [{ "claim": "line", "evidence": "path" }],
                  "bugs": ["line"], "approve": "line", "page": "page" },
       "failed": { "outcome": "line", "claims": [{ "claim": "line", "evidence": "path" }],
                   "bugs": ["line"], "page": "page" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "retro": {
       "recorded": { "causes": [{ "cause": "line",
                                  "kind": ["enum", "navigation", "missing-check", "unclear-standard",
                                           "tool-friction", "missing-access", "bad-instructions"] }],
                     "lessons": ["line"], "structural_fixes": ["line"] },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "x": {
       "posted": { "page": "page", "fixed": "line", "before": "line", "after": "line" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" },
-      "answering": { "answer": ["line"] }
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "setup": {
       "pass": { "checks": [{ "name": "line", "ok": "bool", "detail": "line" }] },

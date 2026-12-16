@@ -46,11 +46,12 @@ class KeepGoingCase(unittest.TestCase):
     def start_loop(self):
         subprocess.run([sys.executable, LOOP, "start", self.folder, "no", "Simple."],
                        capture_output=True, text=True)
-        self.hook("record", {"session_id": "s1", "tool_response": {"output":
+        self.hook("record", {"session_id": "s1", "prompt_id": "p1",
+                             "tool_response": {"output":
                              f"ok no grill\nledger {self.folder}/loop.json\n"}})
 
     def stop(self, **fields):
-        payload = {"session_id": "s1", "stop_hook_active": False,
+        payload = {"session_id": "s1", "prompt_id": "p1", "stop_hook_active": False,
                    "last_assistant_message": "Started"}
         payload.update(fields)
         return self.hook("stop", payload)
@@ -68,7 +69,8 @@ class TestRecord(KeepGoingCase):
     def test_writes_the_ledger_path_under_the_session(self):
         self.start_loop()
         session_file = os.path.join(self.env["PLUGIN_DATA"], "sessions", "s1")
-        self.assertEqual(open(session_file).read(), os.path.join(self.folder, "loop.json"))
+        self.assertEqual(json.load(open(session_file)),
+                         {"ledger": os.path.join(self.folder, "loop.json"), "prompt_id": "p1"})
 
     def test_no_ledger_line_writes_nothing(self):
         self.hook("record", {"session_id": "s1", "tool_response": {"output": "ok nothing\n"}})
@@ -86,10 +88,15 @@ class TestStop(KeepGoingCase):
         self.assertEqual(decision["decision"], "block")
         self.assertIn("'planning'", decision["reason"])
         self.assertIn("Keep going", decision["reason"])
+        self.assertNotIn("answering", decision["reason"])
+
+    def test_halt_in_a_turn_with_no_loop_step_is_allowed(self):
+        self.start_loop()
+        self.assertIsNone(self.blocks(self.stop(prompt_id="p2")))
 
     def test_halt_ending_in_a_record_is_allowed(self):
         self.start_loop()
-        message = 'Done.\n```json\n{"mode": "loop", "status": "answering", "answer": ["hi"]}\n```\n'
+        message = 'Done.\n```json\n{"mode": "loop", "status": "ready"}\n```\n'
         self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
 
     def test_second_halt_in_a_row_is_allowed(self):

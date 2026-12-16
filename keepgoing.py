@@ -24,7 +24,15 @@ def record(payload):
         return
     os.makedirs(sessions_dir(), exist_ok=True)
     with open(os.path.join(sessions_dir(), session), "w") as session_file:
-        session_file.write(hits[-1])
+        json.dump({"ledger": hits[-1], "prompt_id": payload.get("prompt_id")}, session_file)
+
+
+def session_ledger(session_path):
+    try:
+        stored = json.load(open(session_path))
+    except ValueError:
+        return open(session_path).read().strip(), None
+    return stored.get("ledger"), stored.get("prompt_id")
 
 
 def ends_with_record(message):
@@ -45,7 +53,9 @@ def stop(payload):
     session_path = os.path.join(sessions_dir(), session)
     if not session or not os.path.exists(session_path):
         return
-    ledger_path = open(session_path).read().strip()
+    ledger_path, stored_prompt = session_ledger(session_path)
+    if not ledger_path or stored_prompt != payload.get("prompt_id"):
+        return
     try:
         with open(ledger_path) as ledger_file:
             state = json.load(ledger_file)["state"]
@@ -57,7 +67,7 @@ def stop(payload):
                       f"ddd loop at '{state}' (ledger {ledger_path}): you ended the turn without a ddd "
                       "record, and nothing waits on the user. Keep going with the next loop step. "
                       "A one-line status update is fine; end the turn only with a ready, blocked, "
-                      "questioning, or answering record."}))
+                      "or questioning record, or a plain answer to a user question."}))
 
 
 def main():

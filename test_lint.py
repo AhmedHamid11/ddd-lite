@@ -69,11 +69,12 @@ The card shows the total once.
 
 class TestReply(unittest.TestCase):
     def test_record_over_4000_chars_fails(self):
-        rec = {"mode": "loop", "status": "answering", "answer": ["x" * 150] * 27}
+        rec = {"mode": "loop", "status": "questioning",
+               "questions": [{"question": "x" * 160, "recommended": "y"}] * 22}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("record >4000 chars", r.stdout)
-        rec["answer"] = ["x" * 150] * 20
+        rec["questions"] = [{"question": "x" * 160, "recommended": "y"}] * 15
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
 
@@ -140,35 +141,36 @@ class TestReply(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
 
 
-    def test_answering_list_ok(self):
-        rec = {"mode": "loop", "status": "answering",
-               "answer": ["line one", "line two"]}
+    def test_questioning_list_ok(self):
+        rec = {"mode": "loop", "status": "questioning",
+               "questions": [{"question": "a?", "recommended": "b"}]}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
 
     def test_unknown_key(self):
-        rec = {"mode": "loop", "status": "answering",
-               "answer": ["x"], "extra": "nope"}
+        rec = {"mode": "loop", "status": "questioning",
+               "questions": [{"question": "a", "recommended": "b"}], "extra": "nope"}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("top-level keys", r.stdout)
 
     def test_wrong_status(self):
         rec = {"mode": "loop", "status": "mapped",
-               "answer": ["x"]}
+               "questions": [{"question": "a", "recommended": "b"}]}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("not a loop variant", r.stdout)
 
     def test_line_too_long(self):
-        rec = {"mode": "loop", "status": "answering",
-               "answer": ["x" * 161]}
+        rec = {"mode": "loop", "status": "questioning",
+               "questions": [{"question": "x" * 161, "recommended": "y"}]}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("<=160", r.stdout)
 
     def test_missing_fence(self):
-        rec = {"mode": "loop", "status": "answering", "answer": ["x"]}
+        rec = {"mode": "loop", "status": "questioning",
+               "questions": [{"question": "a", "recommended": "b"}]}
         f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
         f.write(json.dumps(rec))
         f.close()
