@@ -333,5 +333,19 @@ class TestDiff(unittest.TestCase):
                                 cwd=repo, capture_output=True, text=True)
             self.assertEqual(r3.stdout.strip(), "ok", r3.stdout)
 
+
+class TestDocSync(unittest.TestCase):
+    def test_protocol_modes_match_skills_and_readme(self):
+        modes = set(lint.schema().keys())
+        skills_dir = os.path.join(HERE, "skills")
+        skills = {name for name in os.listdir(skills_dir)
+                  if os.path.isfile(os.path.join(skills_dir, name, "SKILL.md"))}
+        self.assertEqual(modes, skills)
+        with open(os.path.join(HERE, "README.md")) as readme_file:
+            readme = readme_file.read()
+        import re
+        documented = set(re.findall(r"^\| `/ddd:([a-z-]+)` \|", readme, re.MULTILINE))
+        self.assertEqual(modes, documented)
+
 if __name__ == "__main__":
     unittest.main()
