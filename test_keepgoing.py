@@ -103,6 +103,21 @@ class TestStop(KeepGoingCase):
                    '\n```\n')
         self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
 
+    def test_halt_with_tradeoff_grid_before_blocked_record_is_allowed(self):
+        self.start_loop()
+        message = (
+            '| | **A — Replace now** | **B — Shadow first** |\n'
+            '|---|---|---|\n'
+            '| Work left | Rewrite schema | Two-step migration |\n'
+            '| Ripples | Breaks billing export | Export switches in step 2 |\n'
+            '| Impact | **high** | low |\n\n'
+            '```json\n'
+            '{"mode": "loop", "status": "blocked", "gap": "pick migration path", '
+            '"question": "A or B?", "recommended": "B — Shadow first"}'
+            '\n```\n'
+        )
+        self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
+
     def test_halt_ending_in_an_invalid_record_is_blocked(self):
         message = 'Done.\n```json\n{"mode": "loop", "status": "ready"}\n```\n'
         decision = self.blocks(self.stop(last_assistant_message=message))
