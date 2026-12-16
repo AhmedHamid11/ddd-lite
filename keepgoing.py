@@ -8,12 +8,14 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import learning
+
 
 def sessions_dir():
     if os.environ.get("PLUGIN_DATA"):
         return os.path.join(os.environ["PLUGIN_DATA"], "sessions")
-    home = os.environ.get("DDD_HOME") or os.path.expanduser("~/Documents/ddd")
-    return os.path.join(home, ".sessions")
+    return os.path.join(learning.home(), ".sessions")
 
 
 def record(payload):
