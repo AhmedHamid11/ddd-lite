@@ -1,32 +1,91 @@
-# ddd coding standards
+---
+name: coding-standards
+description: Coding principles, module design and code smells. Use when planning, writing, refactoring, reviewing or debugging code.
+---
 
-Consolidated Core + Architecture principles, adapted from pstack (@poteto, cursor/plugins, MIT) — the standards every build and diagnose turn applies. Verification, Delegation and Meta principles are not listed here: verify mode, rules 7–9 and the retro loop already carry them.
+# Coding standards
 
-## how to apply
+Find your phase. Apply its rules. Format: **Name**: when → do.
 
-- Steer by name: `apply <principle>. name the concrete decision it changed.` In build/diagnose records, name the principle behind each key decision and the specific choice it changed.
-- Repo docs win: CLAUDE.md, DECISIONS.md, SPEC.md and project rules override these when they conflict.
-- Skip anything tooling already enforces (apex-sanity, eslint, the test suite) — a standard that exists as a check is a check, not a reminder.
-- A smell is a labelled heuristic, never a hard violation: say what it is and how to fix, then judge.
+## Always
 
-## core
+- Tooling already enforces it → skip it.
+- Key decision made → log `<name> → <choice it changed>`.
 
-1. **Laziness Protocol** — prefer deletion and the smallest change that solves the problem; resist over-abstraction and extra layers.
-2. **Foundational Thinking** — name the core data structures and data shapes before writing any logic.
-3. **Redesign from First Principles** — design a new requirement as if it had been there from day one, instead of patching it onto the old architecture.
-4. **Attack the Premise** — after two failed fixes, write down the assumption both shared, test it directly, and only then make the next fix.
-5. **Subtract Before You Add** — delete the obsolete adapters, dead code and accumulated baggage before piling on a new feature.
-6. **Minimize Reader Load** — collapse unnecessary layers and hidden state so a reader holds less in their head.
-7. **Outcome-Oriented Execution** — converge a rewrite directly on the target design, without keeping throwaway compatibility states.
-8. **Experience First** — put the result the end user sees above the convenience of the implementation.
-9. **Exhaust the Design Space** — with no precedent to follow, build two or three competing prototypes and pick from evidence; never take the first design blind.
-10. **Build the Lever** — anything beyond a couple of obvious edits deserves a script, codemod or verification tool, leaving the agent the judgment calls.
+## Conflicts
 
-## architecture
+Rules clash → higher wins:
 
-11. **Model the Domain** — encode recurring business rules in one structure instead of scattering them across if/else conditionals.
-12. **Boundary Discipline** — validate and parse only at the system boundary, and trust strong types everywhere inside.
-13. **Type System Discipline** — narrow types until illegal states cannot be represented at all.
-14. **Make Operations Idempotent** — make retries converge on the same end state, so interruption and reruns are harmless.
-15. **Migrate Callers Then Delete Legacy APIs** — migrate every caller and delete the old API completely in one wave, leaving no half-finished legacy behind.
-16. **Separate Before Serializing Shared State** — when parallel tasks collide, remove the sharing first with an independent worktree or sandbox, and only then consider locks.
+1. Repo docs
+2. Correct result for the user
+3. Deep modules, small interfaces
+4. Smallest change
+5. Smells
+
+## Plan
+
+- **Foundational Thinking**: before logic → define data shapes.
+- **Redesign from First Principles**: new requirement → design as if it existed on day one.
+- **Experience First**: trade-off → user's result over implementer's convenience.
+- **Exhaust the Design Space**: no precedent → build 2–3 prototypes, pick on evidence.
+- **Model the Domain**: recurring business rule → one structure, not scattered conditionals.
+
+## Design modules
+
+Goal: **deep** modules, meaning much behaviour behind a small interface.
+
+Terms:
+- **Interface**: all a caller must know: types, invariants, ordering, errors, config, performance.
+- **Seam**: where an interface lives.
+- **Adapter**: what fills a seam.
+
+Rules:
+- **Deletion Test**: unsure a module earns its place → imagine it gone. Complexity vanishes → cut it. Spreads to callers → keep it.
+- **Real Seam**: adding a seam → need two adapters (production + test counts). One → skip it.
+- **Test Surface**: testing → go through the interface. Must reach past it → reshape the module.
+- **Injection**: needs a dependency → accept it, don't construct it.
+- **Pure Results**: computing → return a result, don't mutate.
+- **Deepening**: shallow modules → merge, test outcomes at the new interface, delete old tests.
+- **Test Doubles**: local stand-in exists → use it. Your remote service → in-memory adapter. Third party → mock.
+- **Design It Twice**: interface matters → sub-agents draft 3+ different designs; compare depth, locality (change stays in one place), seam.
+
+## Build
+
+- **Laziness Protocol**: any change → delete first, then the smallest change that works.
+- **Subtract Before You Add**: new feature → clear dead code first.
+- **Minimize Reader Load**: extra layers or hidden state → collapse.
+- **Build the Lever**: more than a couple of obvious edits → script it.
+- **Boundary Discipline**: external data → validate at the system edge, trust types inside.
+- **Type System Discipline**: illegal state possible → make it unrepresentable.
+- **Make Operations Idempotent**: can be retried → reruns reach the same end state.
+- **Outcome-Oriented Execution**: rewrite → go straight to target, no throwaway compatibility.
+- **Migrate Callers Then Delete Legacy APIs**: replacing an API → move every caller and delete it in one wave.
+- **Separate Before Serializing Shared State**: parallel work collides → isolate before locking.
+
+## Debug
+
+- **Attack the Premise**: two failed fixes → test their shared assumption before a third.
+
+## Review
+
+Smells are judgment calls, never violations. Report `<label>: possible <smell> at <location> → <fix>`.
+
+Labels:
+- **fix now**: causes a bug or blocks this change.
+- **note**: everything else.
+
+Smells:
+- **Mysterious Name**: name hides purpose → rename. No honest name → rethink the design.
+- **Duplicated Code**: same logic twice → extract, share.
+- **Feature Envy**: method uses another object's data most → move it there.
+- **Data Clumps**: fields travel together → one type.
+- **Primitive Obsession**: primitive as domain concept → small type.
+- **Repeated Switches**: same cascade on same type → polymorphism or one map.
+- **Shotgun Surgery**: one change, many files → gather into one module.
+- **Divergent Change**: one module, many reasons to change → split by reason.
+- **Speculative Generality**: built for no current need → delete, inline.
+- **Message Chains**: `a.b().c().d()` → one method on the first object.
+- **Middle Man**: mostly delegates → call the target directly.
+- **Refused Bequest**: ignores most of what it inherits → composition.
+
+Adapted from pstack (Lauren Tan) and mattpocock/skills, both MIT.
