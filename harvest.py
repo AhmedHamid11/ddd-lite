@@ -46,7 +46,8 @@ def find_libraries(roots):
 
 
 def parse_library(path):
-    lines = open(path).read().splitlines()
+    with open(path) as library_file:
+        lines = library_file.read().splitlines()
     bodies = {}
     current = None
     for line in lines:

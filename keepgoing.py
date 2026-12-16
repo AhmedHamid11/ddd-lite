@@ -31,9 +31,11 @@ def record(payload):
 
 def session_ledger(session_path):
     try:
-        stored = json.load(open(session_path))
+        with open(session_path) as session_file:
+            stored = json.load(session_file)
     except ValueError:
-        return open(session_path).read().strip(), None
+        with open(session_path) as session_file:
+            return session_file.read().strip(), None
     return stored.get("ledger"), stored.get("prompt_id")
 
 

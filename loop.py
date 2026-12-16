@@ -24,7 +24,9 @@ class LoopError(Exception):
 def spec_sections(spec_path):
     sections = {}
     current = None
-    for line in open(spec_path).read().splitlines():
+    with open(spec_path) as spec_file:
+        spec_lines = spec_file.read().splitlines()
+    for line in spec_lines:
         heading = re.match(r"^## (.+?)\s*$", line)
         if heading:
             current = heading.group(1).lower()
@@ -68,7 +70,8 @@ def spec_path_in(folder):
 
 
 def spec_hash(folder):
-    return hashlib.sha256(open(spec_path_in(folder), "rb").read()).hexdigest()
+    with open(spec_path_in(folder), "rb") as spec_file:
+        return hashlib.sha256(spec_file.read()).hexdigest()
 
 
 def ledger_path_in(folder):

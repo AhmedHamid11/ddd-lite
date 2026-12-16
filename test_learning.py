@@ -29,12 +29,14 @@ class LearningCase(unittest.TestCase):
                               cwd=cwd or self.repo, capture_output=True, text=True)
 
     def data(self):
-        return json.load(open(self.data_path))
+        with open(self.data_path) as f:
+            return json.load(f)
 
 
 class TestRepoName(LearningCase):
     def test_repo_name_inside_a_worktree_is_the_main_repo(self):
-        open(os.path.join(self.repo, "file.txt"), "w").write("x")
+        with open(os.path.join(self.repo, "file.txt"), "w") as f:
+            f.write("x")
         subprocess.run(["git", "add", "file.txt"], cwd=self.repo,
                        capture_output=True, check=True)
         subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t",
@@ -58,7 +60,8 @@ class TestRetroAdd(LearningCase):
         lesson = self.data()["lessons"][0]
         self.assertEqual((lesson["id"], lesson["repo"], lesson["harvested"]),
                          ("first-lesson", "repo", False))
-        page = open(self.page_path).read()
+        with open(self.page_path) as f:
+            page = f.read()
         self.assertIn("Waiting for harvest: 1", page)
         self.assertIn("first-lesson", page)
 
@@ -84,7 +87,8 @@ class TestRetroAdd(LearningCase):
                              "harvested": False} for i in range(49)],
                 "themes": [], "last_harvest": None}
         os.makedirs(self.home)
-        json.dump(data, open(self.data_path, "w"))
+        with open(self.data_path, "w") as f:
+            json.dump(data, f)
         r = self.run_tool(RETRO, "add", "new-lesson", "did a thing", "body")
         self.assertEqual(r.returncode, 0)
         self.assertIn("harvest due: 50 lessons wait", r.stdout)
@@ -102,7 +106,8 @@ class TestLessons(LearningCase):
                                "status": "open", "lessons": ["first-lesson"]})
         data["themes"].append({"id": "t2", "fix": "repo fix", "where": "repo",
                                "status": "open", "lessons": []})
-        json.dump(data, open(self.data_path, "w"))
+        with open(self.data_path, "w") as f:
+            json.dump(data, f)
         r = self.run_tool(HARVEST, "lessons")
         self.assertIn("first-lesson | did a thing", r.stdout)
         self.assertIn("t1 | fix the loop", r.stdout)
@@ -133,7 +138,8 @@ class TestImport(LearningCase):
         folder = os.path.join(repo_dir, ddd_dir)
         os.makedirs(folder)
         path = os.path.join(folder, "reference-library.md")
-        open(path, "w").write(text)
+        with open(path, "w") as f:
+            f.write(text)
         return path
 
     def test_imports_both_formats_backs_up_and_retires(self):

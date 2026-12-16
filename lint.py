@@ -13,7 +13,8 @@ import loop
 
 
 def schema():
-    raw = open(os.path.join(SKILL_DIR, "PROTOCOL.md")).read()
+    with open(os.path.join(SKILL_DIR, "PROTOCOL.md")) as protocol_file:
+        raw = protocol_file.read()
     lines = raw.splitlines()
     start = next(i for i, l in enumerate(lines) if l.strip() == "```json")
     body = []
@@ -135,7 +136,8 @@ def philosophize_reported_errors(reply):
 
 def main_reply(file, no_paths):
     modes = schema()
-    raw = open(file).read()
+    with open(file) as reply_file:
+        raw = reply_file.read()
     try:
         reply = json.loads("\n".join(
             l for l in raw.splitlines() if not l.strip().startswith("```")))
@@ -200,7 +202,9 @@ def repo_config(start_dir=None):
 
 
 def main_diff(file):
-    added = [l[1:] for l in open(file).read().splitlines()
+    with open(file) as diff_file:
+        diff_lines = diff_file.read().splitlines()
+    added = [l[1:] for l in diff_lines
              if l.startswith("+") and not l.startswith("+++")]
     errors = []
     for i, l in enumerate(added):

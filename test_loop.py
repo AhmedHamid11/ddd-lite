@@ -61,8 +61,10 @@ class LoopCase(unittest.TestCase):
 
     def change_outcome(self):
         spec_path = os.path.join(self.folder, "spec.md")
-        text = open(spec_path).read()
-        open(spec_path, "w").write(text.replace("shows the total once", "shows the total twice"))
+        with open(spec_path) as f:
+            text = f.read()
+        with open(spec_path, "w") as f:
+            f.write(text.replace("shows the total once", "shows the total twice"))
 
     def reach_clean_ripple(self, ripples=HIGH_RIPPLE + LOW_RIPPLE):
         self.passes("start", "none apply")
@@ -108,14 +110,16 @@ class TestRippleAndBuild(LoopCase):
     def test_bad_spec_is_refused(self):
         self.passes("start", "none apply")
         os.makedirs(self.folder, exist_ok=True)
-        open(os.path.join(self.folder, "spec.md"), "w").write("# Title\n\n## Outcome\n\nSomething.\n")
+        with open(os.path.join(self.folder, "spec.md"), "w") as f:
+            f.write("# Title\n\n## Outcome\n\nSomething.\n")
         self.refuses("missing '## Done looks like'", "ripple")
 
     def test_spec_without_atoms_is_refused(self):
         self.passes("start", "none apply")
         spec_without_atoms = SPEC_HEAD.replace("## Atoms\n\n- The card reads the new total.\n- The export reads the new total.\n\n", "")
         os.makedirs(self.folder, exist_ok=True)
-        open(os.path.join(self.folder, "spec.md"), "w").write(spec_without_atoms + "None\n")
+        with open(os.path.join(self.folder, "spec.md"), "w") as f:
+            f.write(spec_without_atoms + "None\n")
         self.refuses("missing '## Atoms'", "ripple")
 
     def test_build_refused_before_any_ripple(self):
@@ -195,7 +199,8 @@ class TestVerify(LoopCase):
 class TestReadyRecord(LoopCase):
     def record(self, claims=2, impacts=("high", "low"), atoms=2):
         page = os.path.join(self.folder, "x.html")
-        open(page, "w").write("<html></html>")
+        with open(page, "w") as f:
+            f.write("<html></html>")
         with open(os.path.join(self.folder, "x-spec.json"), "w") as page_spec_file:
             json.dump({"thread": [{"text": "It ran.", "code": "ok"}]}, page_spec_file)
         return {"mode": "loop", "status": "ready", "outcome": "done", "rounds": ["one"],
@@ -206,7 +211,8 @@ class TestReadyRecord(LoopCase):
 
     def lint(self, record):
         reply_path = os.path.join(self.tmp.name, "reply.json")
-        open(reply_path, "w").write("```json\n" + json.dumps(record) + "\n```\n")
+        with open(reply_path, "w") as f:
+            f.write("```json\n" + json.dumps(record) + "\n```\n")
         return subprocess.run([sys.executable, LINT, "reply", reply_path], capture_output=True, text=True)
 
     def test_ready_with_no_ledger_is_rejected(self):
@@ -242,7 +248,8 @@ class TestReadyRecord(LoopCase):
 
     def test_ready_rejected_when_the_ledger_was_edited_into_nonsense(self):
         self.reach_clean_ripple()
-        open(os.path.join(self.folder, "loop.json"), "w").write("{not a ledger")
+        with open(os.path.join(self.folder, "loop.json"), "w") as f:
+            f.write("{not a ledger")
         result = self.lint(self.record())
         self.assertEqual(result.returncode, 1)
         self.assertIn("no loop.json beside the thread", result.stdout)

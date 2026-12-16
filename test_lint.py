@@ -22,11 +22,13 @@ def write_reply(record, fence="```json"):
 def make_page(name="x.html", with_spec=True, page_spec=None):
     folder = tempfile.mkdtemp()
     page = os.path.join(folder, name)
-    open(page, "w").write("<html></html>")
+    with open(page, "w") as f:
+        f.write("<html></html>")
     if with_spec:
         if page_spec is None:
             page_spec = {"thread": [{"text": "It ran.", "code": "ok"}]}
-        open(os.path.join(folder, "x-spec.json"), "w").write(json.dumps(page_spec))
+        with open(os.path.join(folder, "x-spec.json"), "w") as f:
+            f.write(json.dumps(page_spec))
     return page
 
 

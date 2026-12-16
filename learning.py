@@ -29,7 +29,8 @@ def repo_name():
 def load():
     if not os.path.exists(data_path()):
         return {"lessons": [], "themes": [], "last_harvest": None}
-    return json.load(open(data_path()))
+    with open(data_path()) as data_file:
+        return json.load(data_file)
 
 
 def waiting(data):
