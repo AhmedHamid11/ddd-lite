@@ -177,6 +177,24 @@ class TestXPage(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('expected "high" or "low"', result.stdout)
 
+
+    def test_repo_config_adds_domain_jargon(self):
+        self.spec["thread"][0]["text"] = "The SOQL step passed."
+        result, _ = self.render()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        with open(os.path.join(self.folder.name, ".ddd-config.json"), "w") as cfg:
+            json.dump({"jargon_acronyms": ["SOQL"], "plain_words": {"rep-level": "rep's own"}}, cfg)
+        spec_path = os.path.join(self.folder.name, "x-spec.json")
+        output_path = os.path.join(self.folder.name, "x.html")
+        self.spec["thread"][0]["text"] = "The rep-level SOQL step passed."
+        with open(spec_path, "w") as f:
+            json.dump(self.spec, f)
+        r = subprocess.run([sys.executable, X, spec_path, output_path],
+                           cwd=self.folder.name, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('"SOQL" is jargon', r.stdout)
+        self.assertIn('say "rep\'s own" instead of "rep-level"', r.stdout)
+
     def test_ripple_text_must_be_plain(self):
         self.spec["ripples"] = [{"what": "The API", "impact": "low", "fix": "None needed."}]
         result, _ = self.render()

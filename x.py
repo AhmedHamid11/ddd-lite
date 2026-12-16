@@ -26,28 +26,47 @@ PLAIN_WORDS = {
     "deploys": "releases", "deployment": "release", "endpoint": "web address", "payload": "data sent",
     "refactor": "clean up", "regression": "old bug coming back", "null": "empty", "boolean": "yes/no",
     "query": "lookup", "trigger": "automatic step", "metadata": "settings", "schema": "data layout",
-    "edge case": "unusual case", "rep-level": "rep's own", "i.e.": "that is", "e.g.": "for example",
-    "render": "show", "rendered": "shown", "instantiate": "create", "invoke": "run", "callout": "outside call",
+    "edge case": "unusual case", "i.e.": "that is", "e.g.": "for example",
+    "render": "show", "rendered": "shown", "instantiate": "create", "invoke": "run",
 }
-JARGON_ACRONYMS = {"API", "LWC", "SOQL", "DML", "JSON", "UUID", "Apex", "CRUD", "SDK"}
+JARGON_ACRONYMS = {"API", "JSON", "UUID", "CRUD", "SDK"}
 
 
 class SpecError(Exception):
     pass
 
 
-def plain_language_problems(text, where):
+def repo_config(start_dir=None):
+    current = os.path.abspath(start_dir or os.getcwd())
+    while True:
+        candidate = os.path.join(current, ".ddd-config.json")
+        if os.path.isfile(candidate):
+            try:
+                with open(candidate) as config_file:
+                    data = json.load(config_file)
+                return data if isinstance(data, dict) else {}
+            except (OSError, ValueError):
+                return {}
+        parent = os.path.dirname(current)
+        if parent == current:
+            return {}
+        current = parent
+
+
+def plain_language_problems(text, where, extra_plain=None, extra_acronyms=None):
     problems = []
+    plain_words = {**PLAIN_WORDS, **(extra_plain or {})}
+    jargon_acronyms = JARGON_ACRONYMS | set(extra_acronyms or ())
     text = re.sub(r"\*\*|`[^`]*`", "", text)
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         word_count = len(sentence.split())
         if word_count > MAX_WORDS_PER_SENTENCE:
             problems.append(f"{where}: {word_count}-word sentence, max {MAX_WORDS_PER_SENTENCE}: \"{sentence[:60]}...\"")
-    for hard_word, plain_word in PLAIN_WORDS.items():
+    for hard_word, plain_word in plain_words.items():
         if re.search(rf"(?<![\w-]){re.escape(hard_word)}(?![\w-])", text, re.IGNORECASE):
             problems.append(f"{where}: say \"{plain_word}\" instead of \"{hard_word}\"")
-    for acronym in JARGON_ACRONYMS:
-        if re.search(rf"\b{acronym}\b", text):
+    for acronym in jargon_acronyms:
+        if re.search(rf"\b{re.escape(acronym)}\b", text):
             problems.append(f"{where}: \"{acronym}\" is jargon; say what it does")
     return problems
 
@@ -63,10 +82,13 @@ def plain_language_problems_in_spec(spec):
     for index, ripple in enumerate(spec.get("ripples") or []):
         if isinstance(ripple, dict):
             texts += [(f"ripples[{index}].what", ripple.get("what", "")), (f"ripples[{index}].fix", ripple.get("fix", ""))]
+    config = repo_config()
+    extra_plain = config.get("plain_words") if isinstance(config.get("plain_words"), dict) else None
+    extra_acronyms = config.get("jargon_acronyms") if isinstance(config.get("jargon_acronyms"), list) else None
     problems = []
     for where, text in texts:
         if isinstance(text, str):
-            problems += plain_language_problems(text, where)
+            problems += plain_language_problems(text, where, extra_plain, extra_acronyms)
     return problems
 
 

@@ -283,5 +283,27 @@ class TestSpec(unittest.TestCase):
         self.assertIn("bad ripple line", r.stdout)
 
 
+
+class TestDiff(unittest.TestCase):
+    def test_custom_field_prefixes_come_from_repo_config(self):
+        with tempfile.TemporaryDirectory() as repo:
+            diff_path = os.path.join(repo, "change.diff")
+            with open(diff_path, "w") as diff_file:
+                diff_file.write("+Total__c = 1\n")
+            r = subprocess.run([sys.executable, LINT, "diff", diff_path],
+                               cwd=repo, capture_output=True, text=True)
+            self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+            with open(os.path.join(repo, ".ddd-config.json"), "w") as cfg:
+                json.dump({"custom_field_prefixes": ["CUST", "CMET"]}, cfg)
+            r2 = subprocess.run([sys.executable, LINT, "diff", diff_path],
+                                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(r2.returncode, 1)
+            self.assertIn("custom field without domain prefix", r2.stdout)
+            with open(diff_path, "w") as diff_file:
+                diff_file.write("+CUST__Total__c = 1\n")
+            r3 = subprocess.run([sys.executable, LINT, "diff", diff_path],
+                                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(r3.stdout.strip(), "ok", r3.stdout)
+
 if __name__ == "__main__":
     unittest.main()
