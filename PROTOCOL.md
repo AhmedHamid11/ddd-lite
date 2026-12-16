@@ -192,4 +192,4 @@ Each `changes` entry is one proposed change: `change` what to do in one plain se
 
 ## coding standards
 
-`<root>/coding-standards.md` holds the engineering standards. Apply them in build and diagnose work. When a key decision rests on one, name the principle and the choice it changed. Repo docs (CLAUDE.md, DECISIONS.md, SPEC.md) override.
+`<root>/coding-standards.md` holds the engineering standards. Apply them when planning, designing, building, reviewing, or diagnosing work. When a key decision rests on one, log `<name> → <choice it changed>`. Repo docs (CLAUDE.md, DECISIONS.md, SPEC.md) override.
