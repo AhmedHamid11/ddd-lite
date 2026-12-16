@@ -40,8 +40,8 @@ questions, recommends an answer to each, and ripples each recommendation. A
 safe one is adopted without asking you; only a serious decision comes to you. It then writes a spec and ripples it: a hit with a
 clear simple fix goes into the spec, and it ripples again if the spec changed.
 The spec breaks the change into atoms: the smallest parts, each one you could
-undo on its own. Build ships one PR per atom, one commit each; an atom that
-needs an earlier one stacks on its branch and its PR targets it.
+undo on its own. Build ships one PR per atom, one commit each, branching from
+main unless it needs an earlier atom. Version bumps ride on the last atom.
 Then it builds, verifies once, and sends one `ready` record with a page that
 shows pictures of the thing working, a graph of what changed, and each ripple
 marked high or low impact.
