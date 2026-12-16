@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16 — ddd 2.9.1: short replies
+
+Plain answers are 3 to 5 short lines: the answer first, one next step last.
+Prose before a final record is at most 2 lines.
+
 ## 2026-12-15 — ddd 2.9.0: harvest, one learning file, a leaner loop
 
 Every lesson lands in one shared learning file. New `/ddd:harvest` gathers old
