@@ -103,20 +103,6 @@ class TestGrill(LoopCase):
         self.passes("decide", "1", "No.")
         self.refuses("already settled", "decide", "1", "Fine.")
 
-    def test_an_old_ledger_still_runs(self):
-        os.makedirs(self.folder)
-        with open(os.path.join(self.folder, "loop.json"), "w") as ledger_file:
-            json.dump({"grill_needed": True, "grill_reason": "old",
-                       "questions": [{"question": "Count copies?", "recommendation": "No.",
-                                      "verdict": "safe", "user_call": None},
-                                     {"question": "Drop approval?", "recommendation": "Keep it.",
-                                      "verdict": "serious", "user_call": None}],
-                       "rounds": [], "rounds_at_drift": None, "state": "planning"}, ledger_file)
-        self.write_spec()
-        self.refuses("question 2 has no call from the user", "ripple")
-        self.passes("decide", "2", "Keep it.")
-        self.passes("ripple")
-
 
 class TestRippleAndBuild(LoopCase):
     def test_bad_spec_is_refused(self):

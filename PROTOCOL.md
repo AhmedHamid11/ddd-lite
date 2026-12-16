@@ -130,7 +130,7 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
 11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. They land in the shared learning file `<home>/learning.json`, and the readable `<home>/learning.md` is rewritten on every write.
 12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output. A change with nothing that runs (wording or docs only) may skip the page: set `page` to `none: <why>`. A change to agent behaviour (skills, rules, hooks) runs: prove it with a live session test (see `realcheck.py`).
-13. `loop.json` is written only by `loop.py` — never by hand, and never to get past a refusal. Record a verdict only after doing the ripple it reports.
+13. `loop.json` is written only by `loop.py` — never by hand, and never to get past a refusal.
 14. Helpers: give each helper its own files and name what it must not touch. Work that depends on other work runs after it, never beside it.
 15. Check what is live before changing it: compare the running version with the repo first.
 
