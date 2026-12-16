@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ddd linter. Subcommands: reply <file> [--no-paths] | spec <file> | reflib <file> | diff <file>."""
+"""ddd linter. Subcommands: reply <file> [--no-paths] | spec <file> | diff <file>."""
 import json
 import os
 import re
@@ -146,50 +146,8 @@ def main_reply(file, no_paths):
     print("ok")
 
 
-def reflib_errors(file):
-    lines = open(file).read().splitlines()
-    body_start = next((i for i, l in enumerate(lines) if re.match(r"^## ", l)),
-                      len(lines))
-    head = lines[:body_start]
-    entries = lines[body_start:]
-    index_lines = [l for l in head[1:] if l.strip()]
-    index_ids = [l.split(" | ")[0][2:] for l in index_lines if re.match(r"^- ", l)]
-    errors = []
-    if (lines[0] if lines else "") != "# Reference library — index":
-        errors.append("line 1 must be '# Reference library — index'")
-    if len(index_lines) > 50:
-        errors.append(f"index has {len(index_lines)} lines, max 50")
-    for l in index_lines:
-        if not re.match(r"^- [a-z0-9-]+ \| \d{4}-\d{2}-\d{2} \| .+$", l):
-            errors.append(f"bad index line: {l[:71]}")
-    sections = [{"line": i + body_start + 1, "head": l}
-                for i, l in enumerate(entries) if re.match(r"^## ", l)]
-    for s in sections:
-        if not re.match(r"^## [a-z0-9-]+ — \d{4}-\d{2}-\d{2}$", s["head"]):
-            errors.append(f"line {s['line']}: bad entry header: {s['head']}")
-        else:
-            sid = re.match(r"^## ([a-z0-9-]+) — ", s["head"]).group(1)
-            if sid not in index_ids:
-                errors.append(f"line {s['line']}: entry has no index line: {s['head']}")
-    bounds = [s["line"] for s in sections] + [len(lines) + 1]
-    for i, s in enumerate(sections):
-        nxt = bounds[i + 1]
-        body = sum(1 for l in lines[s["line"]:nxt - 1] if l.strip())
-        if body > 8:
-            errors.append(f"line {s['line']}: entry body {body} lines, max 8")
-    return errors
-
-
 def main_spec(file):
     errors = loop.spec_errors(file)
-    if errors:
-        print("\n".join(errors))
-        sys.exit(1)
-    print("ok")
-
-
-def main_reflib(file):
-    errors = reflib_errors(file)
     if errors:
         print("\n".join(errors))
         sys.exit(1)
@@ -217,14 +175,12 @@ def main():
     args = sys.argv[1:]
     if len(args) >= 2 and args[0] == "reply":
         main_reply(args[1], "--no-paths" in args[2:])
-    elif len(args) == 2 and args[0] == "reflib":
-        main_reflib(args[1])
     elif len(args) == 2 and args[0] == "diff":
         main_diff(args[1])
     elif len(args) == 2 and args[0] == "spec":
         main_spec(args[1])
     else:
-        print("usage: lint.py reply <file> [--no-paths] | spec <file> | reflib <file> | diff <file>")
+        print("usage: lint.py reply <file> [--no-paths] | spec <file> | diff <file>")
         sys.exit(2)
 
 
