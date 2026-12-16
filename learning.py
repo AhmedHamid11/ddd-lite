@@ -7,7 +7,7 @@ import tempfile
 
 
 def home():
-    return os.environ.get("DDD_HOME") or os.path.expanduser("~/Documents/ddd")
+    return os.path.abspath(os.environ.get("DDD_HOME") or os.path.expanduser("~/Documents/ddd"))
 
 
 def data_path():

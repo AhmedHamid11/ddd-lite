@@ -9,9 +9,11 @@ import struct
 import sys
 import urllib.parse
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import learning
+
 POSTER = {"name": "DDD", "handle": "ddd"}
 INDEX_PAGE_SIZE = 25
-DEFAULT_DDD_HOME = os.path.join(os.path.expanduser("~"), "Documents", "ddd")
 SPEC_KEYS = {"title", "date", "status", "fixed", "changes", "media", "issue", "thread", "evidence", "ripples"}
 REQUIRED_SPEC_KEYS = {"title", "date", "fixed", "changes", "issue"}
 IMAGE_KEYS = {"src", "alt", "crop"}
@@ -428,7 +430,7 @@ def render(spec, output_directory, back_href=None):
 
 
 def ddd_home():
-    return os.path.abspath(os.environ.get("DDD_HOME") or DEFAULT_DDD_HOME)
+    return learning.home()
 
 
 def threads_directory(home):
