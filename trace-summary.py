@@ -39,7 +39,7 @@ def main(path, print_only):
                       "exit": int(m.group(1)) if m else None,
                       "out": c["out"]})
     shell_error = lambda o: bool(re.search(
-        r"nu::(parser|shell)::|syntax error near|command not found", o))
+        r"syntax error near|command not found", o))
     tests = []
     for e in execs:
         if re.search(r"node --test|npm test|apex-test|sf apex run test", e["command"]):
@@ -49,7 +49,7 @@ def main(path, print_only):
                           "pass": p.group(1) if p else None,
                           "fail": f.group(1) if f else None,
                           "exit": e["exit"]})
-    lint = [e for e in execs if re.search(r"lint\.(nu|py)", e["command"])]
+    lint = [e for e in execs if re.search(r"lint\.py", e["command"])]
     edits = [c["args"].get("file_path") or c["args"].get("notebook_path") or ""
              for c in calls if c["tool"] in ("edit", "write", "notebook_edit")]
     edits = [p for p in edits if p]

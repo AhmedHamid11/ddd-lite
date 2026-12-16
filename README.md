@@ -68,7 +68,6 @@ decide the work is done.
   line-length caps, and that `path` values exist on disk.
   `lint.py spec <file>` rejects a spec with no outcome, no done list, or no
   ripples section;
-  `lint.py reflib <file>` enforces the reference-library format;
   `lint.py diff <file>` rejects added comments and custom fields without a
   domain prefix.
 - `loop.py` enforces the order of the loop. Each step is recorded in
@@ -81,8 +80,7 @@ decide the work is done.
   loop's `ready` record unless that ledger shows the loop finished. The tool
   checks order and evidence; whether a decision is safe or serious is still
   judged by the agent, and its reasons are in the ledger for you to review.
-- `retro.py add` writes lessons to `.ddd/reference-library.md` in the repo and
-  undoes the write if the format check fails.
+- `retro.py add` writes lessons to `<home>/learning.json` and refreshes `learning.md`.
 - Proof is always a page. Every mode that shows proof (verify, build,
   diagnose, and loop's `ready`) builds an X-style page with `/ddd:x` and names it
   in its `page` field. `lint.py` rejects a proof record without one, or whose
