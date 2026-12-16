@@ -44,7 +44,7 @@ class KeepGoingCase(unittest.TestCase):
                               input=json.dumps(payload), capture_output=True, text=True)
 
     def start_loop(self):
-        subprocess.run([sys.executable, LOOP, "start", self.folder, "no", "Simple."],
+        subprocess.run([sys.executable, LOOP, "start", self.folder, "none apply"],
                        capture_output=True, text=True)
         self.hook("record", {"session_id": "s1", "prompt_id": "p1",
                              "tool_response": {"output":

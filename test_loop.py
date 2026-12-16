@@ -65,82 +65,86 @@ class LoopCase(unittest.TestCase):
         open(spec_path, "w").write(text.replace("shows the total once", "shows the total twice"))
 
     def reach_clean_ripple(self, ripples=HIGH_RIPPLE + LOW_RIPPLE):
-        self.passes("start", "no", "The request states the outcome and what done is.")
+        self.passes("start", "none apply")
         self.write_spec(ripples)
         self.passes("ripple")
 
 
 class TestGrill(LoopCase):
-    def test_start_needs_a_yes_or_no_and_a_reason(self):
-        self.refuses("say yes or no", "start", "maybe", "Unsure.")
-        self.refuses("say why", "start", "no", " ")
-        self.passes("start", "no", "Simple and clear.")
-        self.refuses("already recorded", "start", "no", "Again.")
+    def test_start_needs_the_lessons_read(self):
+        self.refuses("name the lessons", "start", " ")
+        self.passes("start", "none apply")
+        self.refuses("already recorded", "start", "none apply")
 
     def test_each_step_prints_the_ledger_path(self):
-        output = self.passes("start", "no", "Simple and clear.")
+        output = self.passes("start", "none apply")
         self.assertIn(f"ledger {os.path.join(self.folder, 'loop.json')}", output)
 
     def test_no_step_runs_before_start(self):
         self.write_spec()
         self.refuses("begin with loop.py start", "ripple")
 
-    def test_needed_grill_with_no_question_blocks_the_spec(self):
-        self.passes("start", "yes", "Two ways to count the total.")
-        self.write_spec()
-        self.refuses("a grill was needed but no question is recorded", "ripple")
-
-    def test_question_without_a_ripple_verdict_blocks_the_spec(self):
-        self.passes("start", "yes", "Two ways to count the total.")
-        self.passes("question", "Count copies?", "No, count each card once.")
-        self.write_spec()
-        self.refuses("question 1 has no ripple verdict", "ripple")
-        self.passes("answer", "1", "safe", "Only the card reads this total.")
-        self.passes("ripple")
-
-    def test_serious_question_needs_the_users_call(self):
-        self.passes("start", "yes", "This replaces how totals are approved.")
+    def test_a_serious_question_blocks_the_spec_until_the_user_decides(self):
+        self.passes("start", "none apply")
         self.passes("question", "Drop the approval step?", "Keep it.")
-        self.passes("answer", "1", "serious", "Finance relies on the approval step.")
         self.write_spec()
-        self.refuses("question 1 is serious and has no call from the user", "ripple")
+        self.refuses("question 1 has no call from the user", "ripple")
         self.passes("decide", "1", "Keep the approval step.")
         self.passes("ripple")
 
-    def test_only_serious_questions_take_a_user_call(self):
-        self.passes("start", "yes", "One open point.")
+    def test_question_needs_its_text_and_a_recommendation(self):
+        self.passes("start", "none apply")
+        self.refuses("a question needs", "question", " ", "Keep it.")
+
+    def test_decide_refuses_an_unknown_or_settled_question(self):
+        self.passes("start", "none apply")
+        self.refuses("no question 1", "decide", "1", "Fine.")
         self.passes("question", "Count copies?", "No.")
-        self.passes("answer", "1", "safe", "Nothing else reads it.")
-        self.refuses("not marked serious", "decide", "1", "Fine.")
+        self.passes("decide", "1", "No.")
+        self.refuses("already settled", "decide", "1", "Fine.")
+
+    def test_an_old_ledger_still_runs(self):
+        os.makedirs(self.folder)
+        with open(os.path.join(self.folder, "loop.json"), "w") as ledger_file:
+            json.dump({"grill_needed": True, "grill_reason": "old",
+                       "questions": [{"question": "Count copies?", "recommendation": "No.",
+                                      "verdict": "safe", "user_call": None},
+                                     {"question": "Drop approval?", "recommendation": "Keep it.",
+                                      "verdict": "serious", "user_call": None}],
+                       "rounds": [], "rounds_at_drift": None, "state": "planning"}, ledger_file)
+        self.write_spec()
+        self.refuses("question 2 has no call from the user", "ripple")
+        self.passes("decide", "2", "Keep it.")
+        self.passes("ripple")
 
 
 class TestRippleAndBuild(LoopCase):
     def test_bad_spec_is_refused(self):
-        self.passes("start", "no", "Simple and clear.")
+        self.passes("start", "none apply")
         os.makedirs(self.folder, exist_ok=True)
         open(os.path.join(self.folder, "spec.md"), "w").write("# Title\n\n## Outcome\n\nSomething.\n")
         self.refuses("missing '## Done looks like'", "ripple")
 
     def test_spec_without_atoms_is_refused(self):
-        self.passes("start", "no", "Simple and clear.")
+        self.passes("start", "none apply")
         spec_without_atoms = SPEC_HEAD.replace("## Atoms\n\n- The card reads the new total.\n- The export reads the new total.\n\n", "")
         os.makedirs(self.folder, exist_ok=True)
         open(os.path.join(self.folder, "spec.md"), "w").write(spec_without_atoms + "None\n")
         self.refuses("missing '## Atoms'", "ripple")
 
     def test_build_refused_before_any_ripple(self):
-        self.passes("start", "no", "Simple and clear.")
+        self.passes("start", "none apply")
         self.write_spec()
         self.refuses("the spec has not been rippled", "build")
 
     def test_build_is_allowed_after_one_ripple(self):
-        self.passes("start", "no", "Simple and clear.")
+        self.passes("start", "none apply")
         self.write_spec(HIGH_RIPPLE)
         self.assertIn("ripple recorded; build is allowed", self.passes("ripple"))
         self.passes("build")
 
     def test_build_refused_when_the_spec_is_newer_than_its_ripple(self):
-        self.passes("start", "no", "Simple and clear.")
+        self.passes("start", "none apply")
         self.write_spec(HIGH_RIPPLE)
         self.passes("ripple")
         self.write_spec(HIGH_RIPPLE + LOW_RIPPLE)
@@ -190,11 +194,11 @@ class TestVerify(LoopCase):
     def test_question_raised_late_blocks_build_and_verify(self):
         self.reach_clean_ripple()
         self.passes("question", "Round the total?", "No, show cents.")
-        self.refuses("question 1 has no ripple verdict", "build")
-        self.passes("answer", "1", "safe", "Only the card shows it.")
+        self.refuses("question 1 has no call from the user", "build")
+        self.passes("decide", "1", "No rounding.")
         self.passes("build")
         self.passes("question", "Change the export too?", "No.")
-        self.refuses("question 2 has no ripple verdict", "verify", "pass")
+        self.refuses("question 2 has no call from the user", "verify", "pass")
 
     def test_no_ripple_between_build_and_verify(self):
         self.reach_clean_ripple()

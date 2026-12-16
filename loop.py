@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """ddd loop ledger: records each loop step in <thread folder>/loop.json and refuses a step out of order.
 
-Usage: loop.py start <folder> yes|no "<why a grill is or is not needed>"
+Usage: loop.py start <folder> "<lesson ids used, or none apply>"
      | question <folder> "<question>" "<recommendation>"
-     | answer <folder> <number> safe|serious "<what the ripple found>"
      | decide <folder> <number> "<the user's call>"
      | ripple <folder> | build <folder> | verify <folder> pass|fail|drift | status <folder>
 """
@@ -92,17 +91,15 @@ def write_ledger(folder, ledger):
         ledger_file.write("\n")
 
 
-def start(folder, grill_needed, reason):
-    if grill_needed not in ("yes", "no"):
-        raise LoopError("say yes or no: is a grill needed?")
-    if not reason.strip():
-        raise LoopError("say why a grill is or is not needed")
+def start(folder, lessons):
+    if not lessons.strip():
+        raise LoopError("name the lessons you read, or write 'none apply'")
     if os.path.exists(ledger_path_in(folder)):
         raise LoopError(f"a loop is already recorded in {folder}")
     os.makedirs(folder, exist_ok=True)
-    write_ledger(folder, {"grill_needed": grill_needed == "yes", "grill_reason": reason, "questions": [],
+    write_ledger(folder, {"lessons": lessons.strip(), "questions": [],
                           "rounds": [], "rounds_at_drift": None, "state": "planning"})
-    return "grill: record each question" if grill_needed == "yes" else "no grill: write the spec, then ripple"
+    return "start recorded: grill yourself, then write the spec"
 
 
 def question_numbered(ledger, number):
@@ -115,30 +112,16 @@ def question(folder, text, recommendation):
     ledger = read_ledger(folder)
     if not text.strip() or not recommendation.strip():
         raise LoopError("a question needs its text and your recommendation")
-    ledger["questions"].append({"question": text, "recommendation": recommendation,
-                                "verdict": None, "ripple_found": None, "user_call": None})
+    ledger["questions"].append({"question": text, "recommendation": recommendation, "user_call": None})
     write_ledger(folder, ledger)
-    return f"question {len(ledger['questions'])}: ripple the recommendation, then record the answer"
-
-
-def answer(folder, number, verdict, ripple_found):
-    ledger = read_ledger(folder)
-    asked = question_numbered(ledger, number)
-    if verdict not in ("safe", "serious"):
-        raise LoopError("verdict is safe or serious")
-    if not ripple_found.strip():
-        raise LoopError("say what the ripple found")
-    asked["verdict"] = verdict
-    asked["ripple_found"] = ripple_found
-    write_ledger(folder, ledger)
-    return "adopted" if verdict == "safe" else "serious: ask the user, then record their call with decide"
+    return f"question {len(ledger['questions'])} is serious: send it to the user, then record their call with decide"
 
 
 def decide(folder, number, user_call):
     ledger = read_ledger(folder)
     asked = question_numbered(ledger, number)
-    if asked["verdict"] != "serious":
-        raise LoopError(f"question {number} is not marked serious; only serious ones go to the user")
+    if asked.get("user_call") or asked.get("verdict") == "safe":
+        raise LoopError(f"question {number} is already settled")
     if not user_call.strip():
         raise LoopError("record what the user decided")
     asked["user_call"] = user_call
@@ -146,16 +129,14 @@ def decide(folder, number, user_call):
     return "recorded"
 
 
+def question_settled(asked):
+    return bool(asked.get("user_call")) or asked.get("verdict") == "safe"
+
+
 def unsettled_question_errors(ledger):
-    errors = []
-    if ledger["grill_needed"] and not ledger["questions"]:
-        errors.append("a grill was needed but no question is recorded")
-    for number, asked in enumerate(ledger["questions"], start=1):
-        if asked["verdict"] is None:
-            errors.append(f"question {number} has no ripple verdict: record it with answer")
-        elif asked["verdict"] == "serious" and not asked["user_call"]:
-            errors.append(f"question {number} is serious and has no call from the user: record it with decide")
-    return errors
+    return [f"question {number} has no call from the user: record it with decide"
+            for number, asked in enumerate(ledger.get("questions", []), start=1)
+            if not question_settled(asked)]
 
 
 def ripple(folder):
@@ -226,9 +207,10 @@ def verify(folder, result):
 
 def status(folder):
     ledger = read_ledger(folder)
-    settled = sum(1 for asked in ledger["questions"] if asked["verdict"])
-    return (f"state {ledger['state']}; grill {'needed' if ledger['grill_needed'] else 'not needed'}; "
-            f"questions {settled}/{len(ledger['questions'])} settled; ripple rounds {len(ledger['rounds'])}")
+    decided = sum(1 for asked in ledger.get("questions", []) if question_settled(asked))
+    return (f"state {ledger['state']}; lessons: {ledger.get('lessons', 'none recorded')}; "
+            f"serious questions {decided}/{len(ledger.get('questions', []))} decided; "
+            f"ripples {len(ledger['rounds'])}")
 
 
 def ready_errors(reply):
@@ -259,7 +241,7 @@ def ready_errors(reply):
     return errors
 
 
-STEPS = {"start": (start, 3), "question": (question, 3), "answer": (answer, 4), "decide": (decide, 3),
+STEPS = {"start": (start, 2), "question": (question, 3), "decide": (decide, 3),
          "ripple": (ripple, 1), "build": (build, 1), "verify": (verify, 2), "status": (status, 1)}
 
 
