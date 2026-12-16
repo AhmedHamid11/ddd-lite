@@ -107,6 +107,32 @@ def check(value, t, loc, no_paths):
     return [f"{loc}: unknown type {t}"]
 
 
+PHILOSOPHIZE_PASS_ORDER = ["question", "delete", "simplify", "speed-up", "automate"]
+
+
+def philosophize_reported_errors(reply):
+    errors = []
+    passes = [p.get("pass") for p in reply.get("passes", []) if isinstance(p, dict)]
+    if passes != PHILOSOPHIZE_PASS_ORDER:
+        errors.append("passes: run all five in order — " + ", ".join(PHILOSOPHIZE_PASS_ORDER))
+    if not reply.get("metrics"):
+        errors.append("metrics: name at least one measurable number")
+    order = {name: i for i, name in enumerate(PHILOSOPHIZE_PASS_ORDER)}
+    sequence = [order.get(c.get("pass"), -1)
+                for c in reply.get("changes", []) if isinstance(c, dict)]
+    if sequence != sorted(sequence):
+        errors.append("changes: list them in pass order")
+    within_pass = {}
+    for c in reply.get("changes", []):
+        if isinstance(c, dict):
+            within_pass.setdefault(c.get("pass"), []).append(c.get("impact"))
+    for impacts in within_pass.values():
+        if impacts != sorted(impacts, key=lambda i: i != "high"):
+            errors.append("changes: high impact first within a pass")
+            break
+    return errors
+
+
 def main_reply(file, no_paths):
     modes = schema()
     raw = open(file).read()
@@ -138,6 +164,8 @@ def main_reply(file, no_paths):
                 errors.append(f"record >{MAX_RECORD_CHARS} chars: too verbose")
             if not errors and not no_paths and (mode, reply["status"]) == ("loop", "ready"):
                 errors += loop.ready_errors(reply)
+            if not errors and (mode, reply["status"]) == ("philosophize", "reported"):
+                errors += philosophize_reported_errors(reply)
     except ValueError as e:
         errors = [str(e)]
     if errors:
