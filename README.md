@@ -28,6 +28,7 @@ Requires python3 and git. No Nushell.
 | `/ddd:reverify` | rerun every claim fresh, show all proof, ask for prod approval |
 | `/ddd:diagnose` | reproduce a bug through the real user path and find the root cause |
 | `/ddd:retro` | record causes, lessons, and structural fixes from a session |
+| `/ddd:harvest` | gather every retro into the learning file, group loop lessons into themes, propose fixes |
 | `/ddd:x` | turn a finished fix into an X-style post page that shows before vs after |
 | `/ddd:setup` | prove python3 and git work before any mode runs |
 

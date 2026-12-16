@@ -109,5 +109,80 @@ class TestLessons(LearningCase):
         self.assertNotIn("t2", r.stdout)
 
 
+NEW_LIBRARY = """# Reference library — index
+
+- first-lesson | 2026-12-10 | did a thing
+
+## first-lesson — 2026-12-10
+
+Body one.
+"""
+
+OLD_LIBRARY = """# reference library index
+
+- L001 | 2026-12-11 | old lesson one
+
+## L001 old lesson one
+
+Old body one.
+"""
+
+
+class TestImport(LearningCase):
+    def library_at(self, repo_dir, ddd_dir, text):
+        folder = os.path.join(repo_dir, ddd_dir)
+        os.makedirs(folder)
+        path = os.path.join(folder, "reference-library.md")
+        open(path, "w").write(text)
+        return path
+
+    def test_imports_both_formats_backs_up_and_retires(self):
+        thread = os.path.join(self.tmp.name, "thread")
+        old_repo = os.path.join(self.tmp.name, "qcore")
+        path_a = self.library_at(self.repo, ".ddd", NEW_LIBRARY)
+        path_b = self.library_at(old_repo, ".ddd-lite", OLD_LIBRARY)
+        r = self.run_tool(HARVEST, "import", thread, self.tmp.name)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("repo: 1 imported", r.stdout)
+        self.assertIn("qcore: 1 imported", r.stdout)
+        for path in (path_a, path_b):
+            self.assertFalse(os.path.exists(path))
+        backups = os.listdir(os.path.join(thread, "backup"))
+        self.assertEqual(sorted(backups), ["qcore-ddd-lite-reference-library.md",
+                                           "repo-ddd-reference-library.md"])
+        lessons = self.data()["lessons"]
+        by_key = {(lesson["repo"], lesson["id"]): lesson for lesson in lessons}
+        self.assertEqual(by_key[("repo", "first-lesson")]["body"], ["Body one."])
+        self.assertEqual(by_key[("qcore", "L001")]["body"], ["Old body one."])
+        r = self.run_tool(HARVEST, "import", thread, self.tmp.name)
+        self.assertIn("no reference-library.md found", r.stdout)
+
+
+class TestClassifyAndDone(LearningCase):
+    def setUp(self):
+        super().setUp()
+        self.run_tool(RETRO, "add", "first-lesson", "did a thing", "body")
+
+    def test_done_refuses_until_every_lesson_has_a_kind(self):
+        r = self.run_tool(HARVEST, "done")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("repo/first-lesson", r.stdout)
+        self.run_tool(HARVEST, "classify", "repo", "first-lesson", "repo")
+        r = self.run_tool(HARVEST, "done")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("harvest done", r.stdout)
+        self.assertTrue(self.data()["lessons"][0]["harvested"])
+
+    def test_loop_lesson_needs_a_theme_that_exists(self):
+        r = self.run_tool(HARVEST, "classify", "repo", "first-lesson", "loop", "t1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("need a theme", r.stdout)
+        self.run_tool(HARVEST, "theme", "t1", "fix the loop", "loop")
+        r = self.run_tool(HARVEST, "classify", "repo", "first-lesson", "loop", "t1")
+        self.assertEqual(r.returncode, 0)
+        theme = self.data()["themes"][0]
+        self.assertEqual(theme["lessons"], ["first-lesson"])
+
+
 if __name__ == "__main__":
     unittest.main()

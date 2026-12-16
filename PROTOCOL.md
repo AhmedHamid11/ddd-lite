@@ -2,7 +2,7 @@
 
 `<root>` below is the folder that holds this file. `<home>` is `$DDD_HOME` if set, else `~/Documents/ddd`.
 
-Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:reverify`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`. `loop` is the default for any change request; bug reports start in `diagnose`.
+Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:reverify`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`, `/ddd:harvest`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
 A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record. Unclear input → `questioning`.
 
@@ -77,6 +77,14 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
       "posted": { "page": "page", "fixed": "line", "before": "line", "after": "line" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
+    "harvest": {
+      "harvested": { "imported": "line",
+                     "themes": [{ "theme": "line", "fix": "line",
+                                  "where": ["enum", "loop", "script", "repo"],
+                                  "status": ["enum", "open", "adopted", "skipped"] }],
+                     "learning": "path" },
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
+    },
     "setup": {
       "pass": { "checks": [{ "name": "line", "ok": "bool", "detail": "line" }] },
       "fail": { "checks": [{ "name": "line", "ok": "bool", "detail": "line" }] }
@@ -132,6 +140,15 @@ The spec is `<thread folder>/spec.md` (thread folder: see "x"). Check it with `p
 - `## Ripples` — one line for each hit: `- high | what it touches | fix` or `- low | what it touches | fix`. Write `None` when a ripple found nothing.
 
 Standalone `/ddd:grill` runs loop steps 1 to 3 and stops with `spec_ready`.
+
+## harvest
+
+`/ddd:harvest` gathers the scattered retro lessons into the shared learning file and sorts them.
+
+1. **Import** — run `python3 <root>/harvest.py import <thread folder>`: it backs up each old repo `reference-library.md` into the thread folder, adds the lessons it finds, then removes the old file.
+2. **Classify** — for each unharvested lesson, decide: is it about the loop itself, or a fact about one repo? A loop lesson gets a theme with one concrete fix: `harvest.py theme <id> "<fix>" loop|script|repo`, then `harvest.py classify <repo> <id> loop <theme id>`. A repo fact stays a repo lesson the loop prints at start: `harvest.py classify <repo> <id> repo`.
+3. **Done** — `harvest.py done` marks everything harvested once each lesson has a kind.
+4. Reply with a `harvested` record listing the open themes, top first.
 
 ## retro
 
