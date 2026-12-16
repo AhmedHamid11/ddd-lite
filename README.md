@@ -39,8 +39,7 @@ Requires python3 and git. No Nushell.
 In the grill the loop lists the open questions, recommends an answer to each, and
 ripples each recommendation. A safe one is adopted without asking you; only a
 serious decision comes to you. It then writes a spec and ripples it: a hit with a
-clear simple fix goes into the spec and the spec is rippled again, until a ripple
-adds nothing new.
+clear simple fix goes into the spec, and it ripples again if the spec changed.
 The spec breaks the change into atoms: the smallest parts, each one you could
 undo on its own. Build ships one PR per atom, one commit each; an atom that
 needs an earlier one stacks on its branch and its PR targets it.
@@ -78,7 +77,7 @@ decide the work is done.
   `answer` (safe or serious, with what the ripple found), `decide` (the user's
   call on a serious one), `ripple`, `build`, `verify`. A step out of order is
   refused: no ripple while a question is unsettled, no build until a ripple of
-  the current spec adds nothing new, no verify before build, no pass after a
+  the current spec, no verify before build, no pass after a
   drift until the changed spec is rippled clean. `lint.py reply` rejects the
   loop's `ready` record unless that ledger shows the loop finished. The tool
   checks order and evidence; whether a decision is safe or serious is still

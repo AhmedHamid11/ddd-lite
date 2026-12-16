@@ -101,7 +101,7 @@ def start(folder, grill_needed, reason):
         raise LoopError(f"a loop is already recorded in {folder}")
     os.makedirs(folder, exist_ok=True)
     write_ledger(folder, {"grill_needed": grill_needed == "yes", "grill_reason": reason, "questions": [],
-                          "rounds": [], "seen_ripples": [], "rounds_at_drift": None, "state": "planning"})
+                          "rounds": [], "rounds_at_drift": None, "state": "planning"})
     return "grill: record each question" if grill_needed == "yes" else "no grill: write the spec, then ripple"
 
 
@@ -167,28 +167,20 @@ def ripple(folder):
     errors = unsettled_question_errors(ledger) + spec_errors(spec_path_in(folder))
     if errors:
         raise LoopError("\n".join(errors))
-    new_hits = [line for line in ripple_lines(spec_sections(spec_path_in(folder)))
-                if line not in ledger["seen_ripples"]]
-    ledger["seen_ripples"] += new_hits
-    ledger["rounds"].append({"spec": spec_hash(folder), "new_hits": len(new_hits)})
+    ledger["rounds"].append({"spec": spec_hash(folder)})
     write_ledger(folder, ledger)
-    if new_hits:
-        return f"round {len(ledger['rounds'])}: {len(new_hits)} new hits; ripple the spec again"
     allowed = "verify can pass" if ledger["state"] == "drifted" else "build is allowed"
-    return f"round {len(ledger['rounds'])}: nothing new; {allowed}"
+    return f"round {len(ledger['rounds'])}: ripple recorded; {allowed}"
 
 
 def clean_ripple_problems(folder, ledger):
-    """Why the spec is not ready to build from; empty when every question is settled and its last ripple was clean."""
+    """Why the spec is not ready to build from; empty when every question is settled and its last ripple matches the spec."""
     problems = unsettled_question_errors(ledger)
     if not ledger["rounds"]:
         return problems + ["the spec has not been rippled: run ripple"]
-    last_round = ledger["rounds"][-1]
-    if last_round["new_hits"]:
-        problems.append(f"the last ripple added {last_round['new_hits']} new hits: ripple the spec again")
-    elif not os.path.exists(spec_path_in(folder)):
+    if not os.path.exists(spec_path_in(folder)):
         problems.append(f"no {SPEC_NAME} in {folder}: write the spec first")
-    elif last_round["spec"] != spec_hash(folder):
+    elif ledger["rounds"][-1]["spec"] != spec_hash(folder):
         problems.append("the spec changed since its last ripple: ripple it again")
     return problems
 
