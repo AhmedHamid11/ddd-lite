@@ -2,7 +2,7 @@
 
 `<root>` below is the folder that holds this file. `<home>` is `$DDD_HOME` if set, else `~/Documents/ddd`.
 
-Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`, `/ddd:harvest`, `/ddd:philosophize`. `loop` is the default for any change request; bug reports start in `diagnose`.
+Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:harvest`, `/ddd:philosophize`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
 A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines. Unclear input → `questioning`.
 
@@ -93,10 +93,6 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
                                   "before": "line", "expect": "line" }],
                     "approve": "line" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
-    },
-    "setup": {
-      "pass": { "checks": [{ "name": "line", "ok": "bool", "detail": "line" }] },
-      "fail": { "checks": [{ "name": "line", "ok": "bool", "detail": "line" }] }
     }
   }
 }
