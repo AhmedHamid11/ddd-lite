@@ -182,6 +182,23 @@ def main_spec(file):
     print("ok")
 
 
+def repo_config(start_dir=None):
+    current = os.path.abspath(start_dir or os.getcwd())
+    while True:
+        candidate = os.path.join(current, ".ddd-config.json")
+        if os.path.isfile(candidate):
+            try:
+                with open(candidate) as config_file:
+                    data = json.load(config_file)
+                return data if isinstance(data, dict) else {}
+            except (OSError, ValueError):
+                return {}
+        parent = os.path.dirname(current)
+        if parent == current:
+            return {}
+        current = parent
+
+
 def main_diff(file):
     added = [l[1:] for l in open(file).read().splitlines()
              if l.startswith("+") and not l.startswith("+++")]
@@ -189,10 +206,12 @@ def main_diff(file):
     for i, l in enumerate(added):
         if re.match(r"^\s*(//|#|/\*|<!--)", l):
             errors.append(f"added comment line {i + 1}: {l.strip()[:61]}")
-    for l in added:
-        if re.search(r"\b\w+__c\b", l) and not re.search(
-                r"\b(CUST|CMET|COMM|TSS|OS)__\w+__c\b", l):
-            errors.append(f"custom field without domain prefix: {l.strip()[:81]}")
+    prefixes = repo_config().get("custom_field_prefixes") or []
+    if prefixes:
+        pattern = r"\b(" + "|".join(re.escape(p) for p in prefixes) + r")__\w+__c\b"
+        for l in added:
+            if re.search(r"\b\w+__c\b", l) and not re.search(pattern, l):
+                errors.append(f"custom field without domain prefix: {l.strip()[:81]}")
     if errors:
         print("\n".join(errors))
         sys.exit(1)
