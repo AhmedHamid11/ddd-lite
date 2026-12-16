@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-16 — ddd 2.12.0: tradeoff grid for complex decisions
+
+When the loop stops for user input (`questioning` or `blocked`) on a choice
+between multiple options that adds complexity, it now puts a markdown tradeoff
+grid directly above the JSON record — options as columns, differing dimensions
+as rows, with explicit **Ripples** and **Impact** (`high`/`low`) rows bubbled up.
+
 ## 2026-12-16 — ddd 2.11.0: philosophize cleanup
 
 Applied the 10 philosophize audit improvements:

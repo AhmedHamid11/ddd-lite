@@ -58,6 +58,10 @@ decide the work is done.
   exactly one JSON record inside a ```` ```json ```` code fence, with nothing
   after it. A question from you gets a plain-words answer with no record: 3 to 5
   short lines, the answer first, one next step last.
+  When a `questioning` or `blocked` reply asks you to choose between options
+  that add complexity, it puts a markdown tradeoff grid directly above the
+  JSON record with options as columns, differing dimensions as rows, and
+  explicit **Ripples** and **Impact** (`high`/`low`) rows.
   Mid-turn, between tool calls, a one-line plain status update is fine; it
   never ends the turn. The schema lives in `PROTOCOL.md` as a ```json block.
 - Background helpers cannot talk to you, so the agent speaks for them: while a
