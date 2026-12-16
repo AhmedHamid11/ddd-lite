@@ -30,7 +30,6 @@ Requires python3 and git. No Nushell.
 | `/ddd:harvest` | gather every retro into the learning file, group loop lessons into themes, propose fixes |
 | `/ddd:x` | turn a finished fix into an X-style post page that shows before vs after |
 | `/ddd:philosophize` | audit a codebase with the five passes — question, delete, simplify, speed up, automate — and report the change list with why each change helps, what it could break, and the numbers behind it |
-| `/ddd:setup` | prove python3 and git work before any mode runs |
 
 `loop` is the default for any change request; bug reports start in `diagnose`.
 
@@ -72,7 +71,6 @@ decide the work is done.
   `lint.py reflib <file>` enforces the reference-library format;
   `lint.py diff <file>` rejects added comments and custom fields without a
   domain prefix.
-- `setup.py` emits the setup-check record itself — the setup skill just runs it.
 - `loop.py` enforces the order of the loop. Each step is recorded in
   `<thread folder>/loop.json`: `start` (the lessons read, or none apply),
   `question` (a serious one for the user), `decide` (the user's call),
