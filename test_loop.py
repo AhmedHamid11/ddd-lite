@@ -78,6 +78,10 @@ class TestGrill(LoopCase):
         self.passes("start", "no", "Simple and clear.")
         self.refuses("already recorded", "start", "no", "Again.")
 
+    def test_each_step_prints_the_ledger_path(self):
+        output = self.passes("start", "no", "Simple and clear.")
+        self.assertIn(f"ledger {os.path.join(self.folder, 'loop.json')}", output)
+
     def test_no_step_runs_before_start(self):
         self.write_spec()
         self.refuses("begin with loop.py start", "ripple")
