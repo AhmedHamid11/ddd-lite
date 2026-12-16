@@ -111,6 +111,16 @@ class TestReply(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("top-level keys", r.stdout)
 
+    def test_page_none_with_a_reason_passes(self):
+        rec = {"mode": "verify", "status": "passed", "doctor": True,
+               "claims": [{"claim": "c", "evidence": LINT}], "bugs": [], "cleanup": "none",
+               "page": "none: docs only, nothing runs"}
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.stdout.strip(), "ok", r.stdout)
+        rec["page"] = "none:"
+        r = run_lint("reply", write_reply(rec))
+        self.assertEqual(r.returncode, 1)
+
     def test_verify_passed_needs_page(self):
         rec = {"mode": "verify", "status": "passed", "doctor": True,
                "claims": [{"claim": "c", "evidence": LINT}], "bugs": [], "cleanup": "none"}
@@ -182,7 +192,7 @@ class TestReply(unittest.TestCase):
         rec = {"mode": "loop", "status": "ready", "outcome": "d",
                "rounds": ["1"], "atoms": [{"atom": "a", "pr": "n"}],
                "claims": [{"claim": "c", "evidence": "/no/such/file"}],
-               "ripples": [], "approve": "a", "page": make_page()}
+               "ripples": [], "approve": "a", "page": make_page(), "thread": tempfile.gettempdir()}
         path = write_reply(rec)
         r = run_lint("reply", path)
         self.assertEqual(r.returncode, 1)

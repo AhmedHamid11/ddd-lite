@@ -214,11 +214,11 @@ def status(folder):
 
 
 def ready_errors(reply):
-    folder = os.path.dirname(os.path.abspath(reply["page"]))
+    folder = os.path.abspath(reply["thread"])
     try:
         ledger = read_ledger(folder)
     except LoopError:
-        return [f"no {LEDGER_NAME} beside the page: run the loop through loop.py (read 'the loop' in PROTOCOL.md again)"]
+        return [f"no {LEDGER_NAME} beside the thread: run the loop through loop.py (read 'the loop' in PROTOCOL.md again)"]
     errors = []
     if ledger["state"] != "verified":
         errors.append(f"the loop is at '{ledger['state']}', not verified: finish it with loop.py")

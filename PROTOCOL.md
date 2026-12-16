@@ -23,7 +23,7 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
                  "atoms": [{ "atom": "line", "pr": "line" }],
                  "claims": [{ "claim": "line", "evidence": "path" }],
                  "ripples": [{ "case": "line", "impact": ["enum", "high", "low"], "fix": "line" }],
-                 "approve": "line", "page": "page" },
+                 "approve": "line", "page": "page", "thread": "path" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "grill": {
@@ -99,7 +99,7 @@ Every step is recorded with `python3 <root>/loop.py <step> <thread folder> ...` 
 4. **Ripple the spec** — map what else the spec touches. Each hit gets an impact, `high` or `low` (rule 7). A hit with a clear simple fix: put the fix in the spec and ripple again. A hit with no clear fix, or a serious decision: back to the user. Record the round: `loop.py ripple <folder>`. It refuses while a question is unsettled or the spec fails its check, and while the spec is newer than its last ripple.
 5. **Build** — make the change the spec describes. Take the lazy path: the simplest change that keeps code quality high. First run `loop.py build <folder>`: it refuses until the spec's last ripple matches the spec as it now stands. Each atom is its own commit and its own PR. An atom that needs an earlier atom branches from that atom's branch, and its PR targets that branch. Each PR title names its atom number ("Atom 2/4: ...") and the PR it stacks on. Keep each PR passing checks on its own.
 6. **Verify** — once, after the build. Run the checks and exercise the real user path end to end, taking pictures as you go. If the build went beyond the spec, update the spec and ripple the difference first. A failed check goes back to build. Record the result: `loop.py verify <folder> pass|fail|drift`. `fail` reopens build; `drift` means the build went beyond the spec, and `pass` is then refused until the updated spec is rippled clean. Then build the proof page (rule 12).
-7. **Ready** — send one `ready` record. `atoms` has one entry for each spec atom, each naming the atom and its PR link. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence. Lint rejects the record unless `loop.json` beside the page shows the loop verified, the spec unchanged since its last ripple, an atom entry for each spec atom, a claim for each done line, and every ripple listed.
+7. **Ready** — send one `ready` record. `atoms` has one entry for each spec atom, each naming the atom and its PR link. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence. `thread` names the thread folder. Lint rejects the record unless `loop.json` there shows the loop verified, the spec unchanged since its last ripple, an atom entry for each spec atom, a claim for each done line, and every ripple listed.
 
 The loop stops only for a serious decision and `ready`. It never runs retro; the user runs `/ddd:retro` when they decide the work is done. Anything else is not a stop: say what you are doing in one line if it helps, then take the next step in the same turn. Never end a turn to wait for "continue".
 
@@ -116,7 +116,7 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 9. Build opens one PR per atom unless the user forbids PRs or the repo has no remote; then each atom's `pr` says why.
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
 11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. It writes `<repo>/.ddd/reference-library.md`, checks the format, and undoes the write if the check fails.
-12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output.
+12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output. A change with nothing that runs (wording or docs only) may skip the page: set `page` to `none: <why>`. A change to agent behaviour (skills, rules, hooks) runs: prove it with a live session test (see `realcheck.py`).
 13. `loop.json` is written only by `loop.py` — never by hand, and never to get past a refusal. Record a verdict only after doing the ripple it reports.
 
 ## spec

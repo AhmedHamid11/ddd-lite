@@ -59,8 +59,10 @@ def check(value, t, loc, no_paths):
             return [f"{loc}: path does not exist: {value}"]
         return []
     if kind == "page":
+        if isinstance(value, str) and value.startswith("none: ") and value[6:].strip():
+            return []
         if not isinstance(value, str) or not value.endswith(".html"):
-            return [f"{loc}: expected page, an x .html file"]
+            return [f"{loc}: expected page, an x .html file or 'none: <why>'"]
         if no_paths:
             return []
         if not os.path.exists(value):
