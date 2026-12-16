@@ -2,7 +2,7 @@
 
 `<root>` below is the folder that holds this file. `<home>` is `$DDD_HOME` if set, else `~/Documents/ddd`.
 
-Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:reverify`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`, `/ddd:harvest`, `/ddd:philosophize`. `loop` is the default for any change request; bug reports start in `diagnose`.
+Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`, `/ddd:harvest`, `/ddd:philosophize`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
 A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines. Unclear input → `questioning`.
 
@@ -57,13 +57,6 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
                   "bugs": ["line"], "cleanup": "line", "page": "page" },
       "inconclusive": { "doctor": "bool", "claims": [{ "claim": "line", "evidence": "path" }],
                         "bugs": ["line"], "cleanup": "line", "page": "page" },
-      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
-    },
-    "reverify": {
-      "ready": { "outcome": "line", "claims": [{ "claim": "line", "evidence": "path" }],
-                 "bugs": ["line"], "approve": "line", "page": "page" },
-      "failed": { "outcome": "line", "claims": [{ "claim": "line", "evidence": "path" }],
-                  "bugs": ["line"], "page": "page" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "retro": {
@@ -140,7 +133,7 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 9. Build opens one PR per atom unless the user forbids PRs or the repo has no remote; then each atom's `pr` says why.
 10. Sticky mode. An untagged message stays in the mode of the last reply until the user names another mode or says stop.
 11. Retro lessons are written only by `python3 <root>/retro.py add <lesson-id> "<summary>" "<body line>"...` — never by hand. They land in the shared learning file `<home>/learning.json`, and the readable `<home>/learning.md` is rewritten on every write.
-12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `reverify`, `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output. A change with nothing that runs (wording or docs only) may skip the page: set `page` to `none: <why>`. A change to agent behaviour (skills, rules, hooks) runs: prove it with a live session test (see `realcheck.py`).
+12. Proof is always a page that shows the thing working. Every mode that presents proof — `verify` (any status), `build`, `diagnose`, and `loop`'s `ready` — first builds an x page for the same change with the `x` steps, then names it in `page`. The page carries pictures of the real user path working end to end; for a change with nothing on screen, the real output in a `code` post. A proof record fails lint without a page, or when its page has no picture and no output. A change with nothing that runs (wording or docs only) may skip the page: set `page` to `none: <why>`. A change to agent behaviour (skills, rules, hooks) runs: prove it with a live session test (see `realcheck.py`).
 13. `loop.json` is written only by `loop.py` — never by hand, and never to get past a refusal. Record a verdict only after doing the ripple it reports.
 14. Helpers: give each helper its own files and name what it must not touch. Work that depends on other work runs after it, never beside it.
 15. Check what is live before changing it: compare the running version with the repo first.
