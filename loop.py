@@ -120,7 +120,7 @@ def question(folder, text, recommendation):
 def decide(folder, number, user_call):
     ledger = read_ledger(folder)
     asked = question_numbered(ledger, number)
-    if asked.get("user_call") or asked.get("verdict") == "safe":
+    if asked.get("user_call"):
         raise LoopError(f"question {number} is already settled")
     if not user_call.strip():
         raise LoopError("record what the user decided")
@@ -130,7 +130,7 @@ def decide(folder, number, user_call):
 
 
 def question_settled(asked):
-    return bool(asked.get("user_call")) or asked.get("verdict") == "safe"
+    return bool(asked.get("user_call"))
 
 
 def unsettled_question_errors(ledger):
