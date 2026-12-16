@@ -56,10 +56,11 @@ decide the work is done.
 
 ## How it runs
 
-- Every turn ends with exactly one JSON record inside a ```` ```json ```` code
-  fence, with nothing after it. Mid-turn, between tool calls, a one-line plain
-  status update is fine; it never ends the turn. The schema lives in
-  `PROTOCOL.md` as a ```json block.
+- A turn that delivers a mode's result, asks for a decision, or stops ends with
+  exactly one JSON record inside a ```` ```json ```` code fence, with nothing
+  after it. A question from you gets a plain-words answer with no record.
+  Mid-turn, between tool calls, a one-line plain status update is fine; it
+  never ends the turn. The schema lives in `PROTOCOL.md` as a ```json block.
 - Background helpers cannot talk to you, so the agent speaks for them: while a
   helper runs it waits in chunks of at most 10 minutes and posts a one-line
   update after each instead of ending the turn.
