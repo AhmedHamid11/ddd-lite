@@ -4,7 +4,7 @@
 
 Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:reverify`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:setup`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
-Every reply is exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence. No prose before, after, or mid-turn — status updates and narration are prose. Tool calls carry the work; the fence carries the words. The user asks a question → `answering`. Unclear input → `questioning`.
+Every turn ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. The user asks a question → `answering`. Unclear input → `questioning`.
 
 Validate before sending: write the record to `/tmp/ddd-reply.json`, then run `python3 <root>/lint.py reply /tmp/ddd-reply.json`. `answering` and `questioning` records may skip lint. Every other variant must lint clean.
 
@@ -109,7 +109,7 @@ Every step is recorded with `python3 <root>/loop.py <step> <thread folder> ...` 
 7. **Verify** — once, after the build. Run the checks and exercise the real user path end to end, taking pictures as you go. If the build went beyond the spec, update the spec and ripple the difference first. A failed check goes back to build. Record the result: `loop.py verify <folder> pass|fail|drift`. `fail` reopens build; `drift` means the build went beyond the spec, and `pass` is then refused until the updated spec is rippled clean. Then build the proof page (rule 12).
 8. **Ready** — send one `ready` record. `atoms` has one entry for each spec atom, each naming the atom and its PR link. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence. Lint rejects the record unless `loop.json` beside the page shows the loop verified, the spec unchanged since its clean ripple, an atom entry for each spec atom, a claim for each done line, and every ripple listed.
 
-The loop stops only for a serious decision and `ready`. It never runs retro; the user runs `/ddd:retro` when they decide the work is done.
+The loop stops only for a serious decision and `ready`. It never runs retro; the user runs `/ddd:retro` when they decide the work is done. Anything else is not a stop: say what you are doing in one line if it helps, then take the next step in the same turn. Never end a turn to wait for "continue".
 
 ## rules
 
