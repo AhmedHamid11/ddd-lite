@@ -1,15 +1,20 @@
+import contextlib
+import io
 import json
 import os
 import struct
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 X = os.path.join(HERE, "x.py")
 LINT = os.path.join(HERE, "lint.py")
+sys.path.insert(0, HERE)
+import x as x_mod
 
 
 def write_png(path, width, height):
@@ -43,7 +48,18 @@ class TestXPage(unittest.TestCase):
         output_path = os.path.join(self.folder.name, "x.html")
         with open(spec_path, "w") as f:
             json.dump(self.spec, f)
-        result = subprocess.run([sys.executable, X, spec_path, output_path], capture_output=True, text=True)
+        buf = io.StringIO()
+        old_argv = sys.argv
+        sys.argv = [X, spec_path, output_path]
+        code = 0
+        try:
+            with contextlib.redirect_stdout(buf):
+                x_mod.main()
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else 1
+        finally:
+            sys.argv = old_argv
+        result = types.SimpleNamespace(returncode=code, stdout=buf.getvalue(), stderr="")
         if os.path.exists(output_path):
             with open(output_path) as f:
                 page = f.read()

@@ -1,15 +1,32 @@
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LINT = os.path.join(HERE, "lint.py")
+sys.path.insert(0, HERE)
+import lint
+
+
 def run_lint(*args):
-    return subprocess.run([sys.executable, LINT, *args],
-                          capture_output=True, text=True)
+    buf = io.StringIO()
+    old_argv = sys.argv
+    sys.argv = [LINT, *args]
+    code = 0
+    try:
+        with contextlib.redirect_stdout(buf):
+            lint.main()
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 1
+    finally:
+        sys.argv = old_argv
+    return types.SimpleNamespace(returncode=code, stdout=buf.getvalue(), stderr="")
 
 
 def write_reply(record, fence="```json"):
@@ -144,6 +161,15 @@ class TestReply(unittest.TestCase):
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
 
+
+
+    def test_cli_smoke(self):
+        rec = {"mode": "loop", "status": "questioning",
+               "questions": [{"question": "a?", "recommended": "b"}]}
+        r = subprocess.run([sys.executable, LINT, "reply", write_reply(rec)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout.strip(), "ok")
 
     def test_questioning_list_ok(self):
         rec = {"mode": "loop", "status": "questioning",
