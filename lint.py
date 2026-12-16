@@ -134,10 +134,8 @@ def philosophize_reported_errors(reply):
     return errors
 
 
-def main_reply(file, no_paths):
+def reply_errors(raw, no_paths=False):
     modes = schema()
-    with open(file) as reply_file:
-        raw = reply_file.read()
     try:
         reply = json.loads("\n".join(
             l for l in raw.splitlines() if not l.strip().startswith("```")))
@@ -155,21 +153,27 @@ def main_reply(file, no_paths):
         variant = variants[reply["status"]]
         want = sorted(list(variant.keys()) + ["status", "mode"])
         if want != base:
-            errors = [f"top-level keys {','.join(base)} != required {','.join(want)}"]
-        elif not any(l.strip().startswith("```json") for l in raw.splitlines()):
-            errors = ["reply must be emitted inside a ```json code fence"]
-        else:
-            errors = []
-            for k, t in variant.items():
-                errors += check(reply[k], t, k, no_paths)
-            if len(json.dumps(reply, separators=(",", ":"))) > MAX_RECORD_CHARS:
-                errors.append(f"record >{MAX_RECORD_CHARS} chars: too verbose")
-            if not errors and not no_paths and (mode, reply["status"]) == ("loop", "ready"):
-                errors += loop.ready_errors(reply)
-            if not errors and (mode, reply["status"]) == ("philosophize", "reported"):
-                errors += philosophize_reported_errors(reply)
+            return [f"top-level keys {','.join(base)} != required {','.join(want)}"]
+        if not any(l.strip().startswith("```json") for l in raw.splitlines()):
+            return ["reply must be emitted inside a ```json code fence"]
+        errors = []
+        for k, t in variant.items():
+            errors += check(reply[k], t, k, no_paths)
+        if len(json.dumps(reply, separators=(",", ":"))) > MAX_RECORD_CHARS:
+            errors.append(f"record >{MAX_RECORD_CHARS} chars: too verbose")
+        if not errors and not no_paths and (mode, reply["status"]) == ("loop", "ready"):
+            errors += loop.ready_errors(reply)
+        if not errors and (mode, reply["status"]) == ("philosophize", "reported"):
+            errors += philosophize_reported_errors(reply)
+        return errors
     except ValueError as e:
-        errors = [str(e)]
+        return [str(e)]
+
+
+def main_reply(file, no_paths):
+    with open(file) as reply_file:
+        raw = reply_file.read()
+    errors = reply_errors(raw, no_paths=no_paths)
     if errors:
         print("\n".join(errors))
         sys.exit(1)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-16 — ddd 2.11.0: philosophize cleanup
+
+Applied the 10 philosophize audit improvements:
+
+- Removed `/ddd:reverify` and `/ddd:setup` (plus `setup.py`).
+- Moved Salesforce custom field prefixes and jargon terms out of `lint.py` and `x.py` into optional repo `.ddd-config.json`.
+- Deleted dead `verdict == "safe"` fallback code in `loop.py`, stale `reflib`/`reference-library.md` lines in `README.md`, and dead Nushell matchers in `trace-summary.py`.
+- Shared `learning.home()` across `learning.py`, `keepgoing.py`, and `x.py`.
+- Closed all file handles with `with`-blocks so unit tests run with zero `ResourceWarning`s.
+- Called `lint.py`, `x.py`, and `loop.py` in-process during unit tests to cut test time.
+- Added a doc-and-skill sync test verifying `PROTOCOL.md`, `skills/*/SKILL.md`, and `README.md` match.
+- Added automatic reply linting in `keepgoing.py` stop hook for non-`questioning` JSON records.
+
 ## 2026-12-16 — ddd 2.10.0: philosophize
 
 New `/ddd:philosophize` audits a codebase with the five passes in order —

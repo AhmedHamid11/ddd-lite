@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import learning
+import lint
 
 
 def sessions_dir():
@@ -39,19 +40,37 @@ def session_ledger(session_path):
     return stored.get("ledger"), stored.get("prompt_id")
 
 
-def ends_with_record(message):
-    for fence in re.findall(r"```json\s*(.*?)```", message or "", re.DOTALL):
+def last_record_fence(message):
+    fences = re.findall(r"```json\s*(.*?)```", message or "", re.DOTALL)
+    for fence in reversed(fences):
         try:
             reply = json.loads(fence)
         except ValueError:
             continue
         if isinstance(reply, dict) and "mode" in reply and "status" in reply:
-            return True
-    return False
+            return fence, reply
+    return None, None
+
+
+def ends_with_record(message):
+    _, reply = last_record_fence(message)
+    return reply is not None
+
+
+def record_lint_errors(message):
+    fence, reply = last_record_fence(message)
+    if reply is None or reply.get("status") == "questioning":
+        return []
+    return lint.reply_errors("```json\n" + fence + "\n```\n", no_paths=False)
 
 
 def stop(payload):
     if payload.get("stop_hook_active"):
+        return
+    lint_errors = record_lint_errors(payload.get("last_assistant_message"))
+    if lint_errors:
+        print(json.dumps({"decision": "block", "reason":
+                          "ddd reply failed lint: " + "; ".join(lint_errors)}))
         return
     session = re.sub(r"[^A-Za-z0-9_-]", "_", payload.get("session_id") or "")
     session_path = os.path.join(sessions_dir(), session)

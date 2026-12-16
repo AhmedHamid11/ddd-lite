@@ -96,9 +96,21 @@ class TestStop(KeepGoingCase):
         self.start_loop()
         self.assertIsNone(self.blocks(self.stop(prompt_id="p2")))
 
-    def test_halt_ending_in_a_record_is_allowed(self):
+    def test_halt_ending_in_a_valid_record_is_allowed(self):
         self.start_loop()
+        message = ('Done.\n```json\n'
+                   '{"mode": "loop", "status": "blocked", "gap": "g", "question": "q?", "recommended": "r"}'
+                   '\n```\n')
+        self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
+
+    def test_halt_ending_in_an_invalid_record_is_blocked(self):
         message = 'Done.\n```json\n{"mode": "loop", "status": "ready"}\n```\n'
+        decision = self.blocks(self.stop(last_assistant_message=message))
+        self.assertEqual(decision["decision"], "block")
+        self.assertIn("ddd reply failed lint", decision["reason"])
+
+    def test_questioning_record_skips_lint(self):
+        message = '```json\n{"mode": "loop", "status": "questioning"}\n```\n'
         self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
 
     def test_second_halt_in_a_row_is_allowed(self):
