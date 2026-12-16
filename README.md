@@ -25,7 +25,6 @@ Requires python3 and git. No Nushell.
 | `/ddd:build` | implement, run checks, open one PR per atom with evidence |
 | `/ddd:verify` | run checks and the real user path, report claims with evidence files |
 | `/ddd:ripple` | map what else a change touches; report only real problems |
-| `/ddd:reverify` | rerun every claim fresh, show all proof, ask for prod approval |
 | `/ddd:diagnose` | reproduce a bug through the real user path and find the root cause |
 | `/ddd:retro` | record causes, lessons, and structural fixes from a session |
 | `/ddd:harvest` | gather every retro into the learning file, group loop lessons into themes, propose fixes |
@@ -86,7 +85,7 @@ decide the work is done.
   judged by the agent, and its reasons are in the ledger for you to review.
 - `retro.py add` writes lessons to `.ddd/reference-library.md` in the repo and
   undoes the write if the format check fails.
-- Proof is always a page. Every mode that shows proof (verify, reverify, build,
+- Proof is always a page. Every mode that shows proof (verify, build,
   diagnose, and loop's `ready`) builds an X-style page with `/ddd:x` and names it
   in its `page` field. `lint.py` rejects a proof record without one, or whose
   page has no picture and no real output.
