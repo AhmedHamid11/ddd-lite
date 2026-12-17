@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-17 — ddd 2.13.1: bb's built-in browser comes first
+
+Rule 17 now names the built-in browser for bb: in a bb thread
+(`BB_THREAD_ID` is set) browser work uses `bb browser-automation`, whichever
+agent runs the thread. Devin's `browser_preview` and `browser_tab` apply
+outside bb. The standalone `dev-browser` tool still runs only when
+`.ddd-config.json` names it — never as a fallback, and never because a skill
+for it is installed.
+
 ## 2026-12-16 — ddd 2.13.0: browser choice at setup
 
 Browser work — opening pages, clicking, reading the screen, taking pictures
