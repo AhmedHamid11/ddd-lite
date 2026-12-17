@@ -134,6 +134,7 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 14. Helpers: give each helper its own files and name what it must not touch. Work that depends on other work runs after it, never beside it.
 15. Check what is live before changing it: compare the running version with the repo first.
 16. Tradeoff grid: whenever a `questioning` or `blocked` reply asks the user to choose between multiple options that add complexity, put a markdown comparison table directly above the JSON record (exempt from the 2-line prose cap). Use one column per option (`**A — <short name>**`, `**B — <short name>**`, ...) and one row per dimension that differs. Always include **Ripples** (what each option touches or could break) and **Impact** (`high` or `low`, bolding **high**) rows so ripples and impacts bubble up clearly.
+17. The browser is chosen at setup: the first session that needs one in a repo without `"browser"` in `.ddd-config.json` asks which to use and writes the answer there. The default — and the recommendation — is the agentic tool's built-in browser (in Devin, `browser_preview` for a local server and `browser_tab` for everything else). `dev-browser` runs only when the config names it.
 
 ## spec
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-16 — ddd 2.13.0: browser choice at setup
+
+Browser work — opening pages, clicking, reading the screen, taking pictures
+for proof — is now chosen per repo at setup: the first session that needs a
+browser asks which to use and writes the answer to `.ddd-config.json`
+(`"browser"`). The default is the agentic tool's built-in browser
+(`browser_preview`, `browser_tab` in Devin). `dev-browser` runs only when the
+config names it (rule 17).
+
 ## 2026-12-16 — ddd 2.12.0: tradeoff grid for complex decisions
 
 When the loop stops for user input (`questioning` or `blocked`) on a choice
