@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-18 — ddd 2.14.0: philosophize report as plain text
+
+The philosophize `reported` result is no longer a JSON record. It is one
+plain-text report in a code block, so it reads cleanly in VS Code: Status,
+Verdict, the five passes, numbered Changes with impact and pass, an optional
+tradeoff grid, and the Approve line. `lint.py reply` checks that text. The
+`metrics` and `workflow` fields and the per-change `why` and `breaks` fields
+are gone from the report.
+
 ## 2026-12-17 — ddd 2.13.1: bb's built-in browser comes first
 
 Rule 17 now names the built-in browser for bb: in a bb thread

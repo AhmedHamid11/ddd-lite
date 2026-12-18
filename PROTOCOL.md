@@ -4,11 +4,11 @@
 
 Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:harvest`, `/ddd:philosophize`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
-A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines, except a tradeoff grid before a `questioning` or `blocked` record (rule 16). Unclear input → `questioning`.
+A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. The one exception is the philosophize `reported` report, which is plain text in a code block (see philosophize). Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines, except a tradeoff grid before a `questioning` or `blocked` record (rule 16). Unclear input → `questioning`.
 
 Background helpers cannot talk to the user, so you speak for them. While any helper you started is still running, do not end the turn unless you are at a real stop. Wait in chunks of at most 10 minutes (for example a blocking read with a 600-second timeout). After each chunk, post a one-line status update: what is running, how long it has run, and the latest sign of progress. Then wait again. This holds in every mode.
 
-Validate before sending: write the record to `/tmp/ddd-reply.json`, then run `python3 <root>/lint.py reply /tmp/ddd-reply.json`. `questioning` records may skip lint. Every other variant must lint clean.
+Validate before sending: write the record to `/tmp/ddd-reply.json`, then run `python3 <root>/lint.py reply /tmp/ddd-reply.json`. `questioning` records may skip lint. Every other variant must lint clean. The philosophize `reported` report is plain text: save the whole report to the same file and lint it the same way; `lint.py` checks it as text.
 
 ## schema
 
@@ -80,18 +80,6 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
     },
     "philosophize": {
       "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
-      "reported": { "target": "line", "verdict": "line", "workflow": "line",
-                    "passes": [{ "pass": ["enum", "question", "delete", "simplify",
-                                          "speed-up", "automate"],
-                                 "finding": "line" }],
-                    "changes": [{ "change": "line",
-                                  "pass": ["enum", "question", "delete", "simplify",
-                                           "speed-up", "automate"],
-                                  "why": "line",
-                                  "impact": ["enum", "high", "low"], "breaks": "line" }],
-                    "metrics": [{ "metric": "line", "where": "line",
-                                  "before": "line", "expect": "line" }],
-                    "approve": "line" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     }
   }
@@ -163,7 +151,7 @@ Look back over the session: what slowed or misled the work, and why. Each cause 
 
 ## philosophize
 
-`/ddd:philosophize <target>` audits a target — a codebase, a module, a folder, a process — with the five passes, in order. Each pass audits only what the passes before it left standing. It never edits: it ends with one `reported` record — the change list with its ripples — and waits. Approval hands the approved changes to the loop; the user may strike items first.
+`/ddd:philosophize <target>` audits a target — a codebase, a module, a folder, a process — with the five passes, in order. Each pass audits only what the passes before it left standing. It never edits: it ends with one `reported` report — the change list, in plain text — and waits. Approval hands the approved changes to the loop; the user may strike items first.
 
 1. **Question** — for each requirement, feature, and part: why does it exist, who needs it, what breaks if it goes? A part whose reason nobody can name goes on the list.
 2. **Delete** — every part pass 1 could not justify: dead code, unused flags, steps nobody needs.
@@ -173,7 +161,36 @@ Look back over the session: what slowed or misled the work, and why. Each cause 
 
 A later pass skips anything an earlier pass already listed: never simplify what should be deleted, never automate what should not exist. A pass that finds nothing says so in its `finding`.
 
-Each `changes` entry is one proposed change: `change` what to do in one plain sentence, `pass` which pass proposed it, `why` why it improves the target in one plain sentence, `impact` high or low (rule 7), `breaks` the ripple — what it touches and could break, `nothing` when clean. List changes in pass order, high impact first within a pass. `verdict` says how the audit went in one plain line — how much it found to cut and whether it expects anything to come back. `metrics` holds the numbers behind the verdict, at least one: `metric` what is counted, `where` the place in the work it improves, `before` now, `expect` after the approved changes. `workflow` answers the question the report ends on: on the whole, how much the approved changes improve the user's workflow, and whether the workflow changes in any meaningful way — one plain line, honest when the answer is "not much". `approve` asks, in one plain sentence, to apply the listed changes. `questioning` is for a missing or unclear target — the report itself is where every finding, serious or not, waits for the user's call.
+The `reported` report is plain text in one code block, so it reads cleanly in VS Code. Use this layout, in this order:
+
+````
+<target title>
+Status: reported
+
+Verdict: <one plain line: how much the audit found to cut, and whether anything needs to come back>
+
+Passes
+  question    <finding>
+  delete      <finding>
+  simplify    <finding>
+  speed-up    <finding>
+  automate    <finding>
+
+Changes
+  1. <what to do, one plain sentence>
+     impact: high  pass: question
+  2. <what to do, one plain sentence>
+     impact: low   pass: simplify
+
+Tradeoff grid   (only when the user must choose between options; rule 16)
+                A: <option>          B: <option>
+Ripples         <what each touches or could break>
+Impact          high                 high
+
+Approve: <one plain sentence asking to apply the listed changes>
+````
+
+Every pass gets a line, even when it finds nothing: it says so in its finding. List changes in pass order, high impact first within a pass. Each change names its `pass` and its `impact` (high or low, rule 7). The tradeoff grid appears only when the user must choose between options, and it follows rule 16. `questioning` is for a missing or unclear target — the report itself is where every finding, serious or not, waits for the user's call.
 
 ## x
 

@@ -228,59 +228,68 @@ class TestReply(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("not in", r.stdout)
 
-    def philosophize_record(self):
-        return {"mode": "philosophize", "status": "reported", "target": "billing",
-                "verdict": "found fat to cut; nothing needs to come back",
-                "workflow": "fewer paths to learn, same steps for the user",
-                "passes": [{"pass": p, "finding": "checked"} for p in
-                           ["question", "delete", "simplify", "speed-up", "automate"]],
-                "changes": [{"change": "drop the old export path", "pass": "delete",
-                             "why": "one path instead of two means less to keep working",
-                             "impact": "high", "breaks": "the nightly export"},
-                            {"change": "merge the two fee tables", "pass": "simplify",
-                             "why": "one place to fix fees",
-                             "impact": "low", "breaks": "nothing"}],
-                "metrics": [{"metric": "lines of code", "where": "billing module",
-                             "before": "4,200", "expect": "about 3,000"}],
-                "approve": "Apply the listed changes?"}
+    def philosophize_report(self, passes=("question", "delete", "simplify", "speed-up", "automate"),
+                            changes=None, fence=True, approve="Approve: Apply the listed changes?"):
+        if changes is None:
+            changes = [("drop the old export path", "delete", "high"),
+                       ("merge the two fee tables", "simplify", "low")]
+        lines = ["```"] if fence else []
+        lines += ["billing", "Status: reported", "",
+                  "Verdict: found fat to cut; nothing needs to come back", "", "Passes"]
+        lines += [f"  {p:<11} checked" for p in passes]
+        lines += ["", "Changes"]
+        for i, (text, pass_name, impact) in enumerate(changes, 1):
+            lines += [f"  {i}. {text}", f"     impact: {impact}  pass: {pass_name}"]
+        lines += ["", approve]
+        if fence:
+            lines.append("```")
+        return "\n".join(lines) + "\n"
 
-    def test_philosophize_reported_ok(self):
-        r = run_lint("reply", write_reply(self.philosophize_record()))
+    def write_report(self, text):
+        f = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+        f.write(text)
+        f.close()
+        return f.name
+
+    def test_philosophize_report_ok(self):
+        r = run_lint("reply", self.write_report(self.philosophize_report()))
         self.assertEqual(r.stdout.strip(), "ok", r.stdout)
 
     def test_philosophize_passes_out_of_order_fail(self):
-        rec = self.philosophize_record()
-        rec["passes"][0], rec["passes"][1] = rec["passes"][1], rec["passes"][0]
-        r = run_lint("reply", write_reply(rec))
+        swapped = ("delete", "question", "simplify", "speed-up", "automate")
+        r = run_lint("reply", self.write_report(self.philosophize_report(passes=swapped)))
         self.assertEqual(r.returncode, 1)
         self.assertIn("passes: run all five in order", r.stdout)
-        rec["passes"] = rec["passes"][:4]
-        r = run_lint("reply", write_reply(rec))
+        r = run_lint("reply", self.write_report(self.philosophize_report(passes=swapped[:4])))
         self.assertEqual(r.returncode, 1)
 
     def test_philosophize_changes_out_of_pass_order_fail(self):
-        rec = self.philosophize_record()
-        rec["changes"] = [rec["changes"][1], rec["changes"][0]]
-        r = run_lint("reply", write_reply(rec))
+        changes = [("merge", "simplify", "low"), ("drop", "delete", "high")]
+        r = run_lint("reply", self.write_report(self.philosophize_report(changes=changes)))
         self.assertEqual(r.returncode, 1)
         self.assertIn("changes: list them in pass order", r.stdout)
 
     def test_philosophize_high_impact_first_within_a_pass(self):
-        rec = self.philosophize_record()
-        rec["changes"] = [{"change": "a", "pass": "delete", "why": "w",
-                           "impact": "low", "breaks": "n"},
-                          {"change": "b", "pass": "delete", "why": "w",
-                           "impact": "high", "breaks": "n"}]
-        r = run_lint("reply", write_reply(rec))
+        changes = [("a", "delete", "low"), ("b", "delete", "high")]
+        r = run_lint("reply", self.write_report(self.philosophize_report(changes=changes)))
         self.assertEqual(r.returncode, 1)
         self.assertIn("high impact first", r.stdout)
 
-    def test_philosophize_needs_at_least_one_metric(self):
-        rec = self.philosophize_record()
-        rec["metrics"] = []
+    def test_philosophize_report_needs_code_block(self):
+        r = run_lint("reply", self.write_report(self.philosophize_report(fence=False)))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("code block", r.stdout)
+
+    def test_philosophize_report_needs_approve_line(self):
+        r = run_lint("reply", self.write_report(self.philosophize_report(approve="Ask: apply?")))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("approve: missing Approve line", r.stdout)
+
+    def test_philosophize_json_reported_is_rejected(self):
+        rec = {"mode": "philosophize", "status": "reported", "target": "billing"}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
-        self.assertIn("metrics", r.stdout)
+        self.assertIn("not a philosophize variant", r.stdout)
 
 
 class TestSpec(unittest.TestCase):
