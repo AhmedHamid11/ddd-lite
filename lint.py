@@ -111,22 +111,51 @@ def check(value, t, loc, no_paths):
 PHILOSOPHIZE_PASS_ORDER = ["question", "delete", "simplify", "speed-up", "automate"]
 
 
-def philosophize_reported_errors(reply):
+PHILOSOPHIZE_REPORT_RE = re.compile(r"^Status: reported$", re.MULTILINE)
+PHILOSOPHIZE_CHANGE_RE = re.compile(r"impact:\s*(high|low)\s+pass:\s*(\S+)")
+
+
+def is_philosophize_report(raw):
+    return bool(PHILOSOPHIZE_REPORT_RE.search(raw))
+
+
+def philosophize_report_errors(raw):
     errors = []
-    passes = [p.get("pass") for p in reply.get("passes", []) if isinstance(p, dict)]
+    lines = raw.splitlines()
+    stripped = [l.strip() for l in lines]
+    if not any(l.startswith("```") for l in stripped):
+        errors.append("report: put the whole report in one code block")
+    if "Verdict:" not in " ".join(stripped):
+        errors.append("verdict: missing Verdict line")
+    if not any(l.startswith("Approve:") for l in stripped):
+        errors.append("approve: missing Approve line")
+    passes = []
+    if "Passes" not in stripped:
+        errors.append("passes: missing Passes block")
+    else:
+        for l in stripped[stripped.index("Passes") + 1:]:
+            if not l:
+                break
+            passes.append(l.split()[0])
     if passes != PHILOSOPHIZE_PASS_ORDER:
         errors.append("passes: run all five in order — " + ", ".join(PHILOSOPHIZE_PASS_ORDER))
-    if not reply.get("metrics"):
-        errors.append("metrics: name at least one measurable number")
+    changes = []
+    if "Changes" not in stripped:
+        errors.append("changes: missing Changes block")
+    else:
+        for l in stripped[stripped.index("Changes") + 1:]:
+            if l.startswith(("Tradeoff grid", "Approve:", "```")):
+                break
+            match = PHILOSOPHIZE_CHANGE_RE.search(l)
+            if match:
+                changes.append((match.group(2), match.group(1)))
     order = {name: i for i, name in enumerate(PHILOSOPHIZE_PASS_ORDER)}
-    sequence = [order.get(c.get("pass"), -1)
-                for c in reply.get("changes", []) if isinstance(c, dict)]
+    sequence = [order.get(name, -1) for name, _ in changes]
     if sequence != sorted(sequence):
         errors.append("changes: list them in pass order")
     within_pass = {}
-    for c in reply.get("changes", []):
-        if isinstance(c, dict):
-            within_pass.setdefault(c.get("pass"), []).append(c.get("impact"))
+    for name, impact in changes:
+        within_pass.setdefault(name, []).append(impact)
     for impacts in within_pass.values():
         if impacts != sorted(impacts, key=lambda i: i != "high"):
             errors.append("changes: high impact first within a pass")
@@ -135,6 +164,8 @@ def philosophize_reported_errors(reply):
 
 
 def reply_errors(raw, no_paths=False):
+    if is_philosophize_report(raw):
+        return philosophize_report_errors(raw)
     modes = schema()
     try:
         reply = json.loads("\n".join(
@@ -163,8 +194,6 @@ def reply_errors(raw, no_paths=False):
             errors.append(f"record >{MAX_RECORD_CHARS} chars: too verbose")
         if not errors and not no_paths and (mode, reply["status"]) == ("loop", "ready"):
             errors += loop.ready_errors(reply)
-        if not errors and (mode, reply["status"]) == ("philosophize", "reported"):
-            errors += philosophize_reported_errors(reply)
         return errors
     except ValueError as e:
         return [str(e)]
