@@ -6,6 +6,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import urllib.parse
 
@@ -536,6 +537,43 @@ def write_index(home):
     return os.path.join(home, "index.html")
 
 
+# Where a machine without a system browser keeps a private copy: python/, browsers/, lib/.
+RENDER_DIR = os.path.expanduser("~/.local/share/ddd-render")
+SCREENSHOT = """
+import pathlib, sys
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 1100, "height": 1400})
+    page.goto(pathlib.Path(sys.argv[1]).resolve().as_uri())
+    page.screenshot(path=sys.argv[2], full_page=True)
+    browser.close()
+"""
+
+
+def write_png(html_path):
+    """Picture of the whole page, beside it. Never fails the page: says why instead."""
+    if os.environ.get("DDD_NO_PNG"):
+        return "png skipped: DDD_NO_PNG is set"
+    png_path = os.path.splitext(os.path.abspath(html_path))[0] + ".png"
+    environment = dict(os.environ)
+    for name, folder in (("PYTHONPATH", "python"), ("PLAYWRIGHT_BROWSERS_PATH", "browsers"), ("LD_LIBRARY_PATH", "lib")):
+        path = os.path.join(RENDER_DIR, folder)
+        if os.path.isdir(path):
+            environment[name] = path
+    if os.path.exists(png_path):
+        os.remove(png_path)  # a stale picture is worse than none
+    try:
+        run = subprocess.run([sys.executable, "-c", SCREENSHOT, html_path, png_path],
+                             env=environment, capture_output=True, text=True, timeout=90)
+    except subprocess.TimeoutExpired:
+        return "png skipped: the browser took over 90 seconds"
+    if run.returncode != 0 or not os.path.exists(png_path):
+        lines = run.stderr.strip().splitlines()
+        return f"png skipped: {lines[-1] if lines else 'the browser failed'} (needs Python Playwright with Chromium)"
+    return f"png {png_path}"
+
+
 def main():
     arguments = sys.argv[1:]
     if arguments == ["index"]:
@@ -562,6 +600,7 @@ def main():
         print(f"index {write_index(home)}")
     else:
         print(f"ok {os.path.abspath(output_path)}")
+    print(write_png(output_path))
 
 
 if __name__ == "__main__":

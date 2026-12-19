@@ -8,8 +8,10 @@ import sys
 import tempfile
 import types
 import unittest
+import unittest.mock
 import zlib
 
+os.environ["DDD_NO_PNG"] = "1"  # no browser in tests; TestPng fakes it
 HERE = os.path.dirname(os.path.abspath(__file__))
 X = os.path.join(HERE, "x.py")
 LINT = os.path.join(HERE, "lint.py")
@@ -222,6 +224,24 @@ class TestXPage(unittest.TestCase):
         result, _ = self.render()
         self.assertEqual(result.returncode, 1)
         self.assertIn('ripples[0].what: "API" is jargon', result.stdout)
+
+
+class TestPng(unittest.TestCase):
+    def write(self, run):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.dict(os.environ, {"DDD_NO_PNG": ""}), \
+                unittest.mock.patch.object(x_mod.subprocess, "run", run):
+            return x_mod.write_png(os.path.join(folder, "x.html"))
+
+    def test_picture_lands_beside_the_page(self):
+        def run(arguments, **_):
+            write_png(arguments[-1], 2, 2)
+            return types.SimpleNamespace(returncode=0, stderr="")
+        self.assertRegex(self.write(run), r"^png .*/x\.png$")
+
+    def test_no_browser_is_reported_not_fatal(self):
+        def run(arguments, **_):
+            return types.SimpleNamespace(returncode=1, stderr="Traceback\nModuleNotFoundError: no playwright")
+        self.assertIn("png skipped: ModuleNotFoundError", self.write(run))
 
 
 class TestIndex(unittest.TestCase):

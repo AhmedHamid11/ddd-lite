@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-20 — ddd 2.15.0: every page comes with a picture
+
+`x.py` writes a PNG of the whole page beside the HTML, and replies link it, so
+a page can be read when the work ran on a server. Needs Python Playwright with
+Chromium, installed normally or under `~/.local/share/ddd-render`. Without it
+the page is still written and `x.py` says why the picture was skipped.
+
 ## 2026-12-18 — ddd 2.14.0: philosophize report as plain text
 
 The philosophize `reported` result is no longer a JSON record. It is one
