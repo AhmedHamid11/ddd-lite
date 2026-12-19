@@ -1,11 +1,12 @@
 # Changelog
 
-## 2026-12-20 — ddd 2.15.0: every page comes with a picture
+## 2026-12-20 — ddd 2.15.0: PNG mode
 
-`x.py` writes a PNG of the whole page beside the HTML, and replies link it, so
-a page can be read when the work ran on a server. Needs Python Playwright with
-Chromium, installed normally or under `~/.local/share/ddd-render`. Without it
-the page is still written and `x.py` says why the picture was skipped.
+A "PNG mode" checkbox in the plugin settings (off by default; `"png": true` in
+`.ddd-config.json` where there is no checkbox). When on, `x.py` writes a PNG of
+each page and the stop hook holds back a reply that names a page without
+linking it. Needs Python Playwright with Chromium, installed normally or under
+`~/.local/share/ddd-render`. Also adds the Claude Code plugin files.
 
 ## 2026-12-18 — ddd 2.14.0: philosophize report as plain text
 

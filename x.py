@@ -56,6 +56,20 @@ def repo_config(start_dir=None):
         current = parent
 
 
+def png_mode():
+    """The PNG mode checkbox (Claude Code), or "png": true in .ddd-config.json (tools without one)."""
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    try:
+        with open(os.path.join(config_dir, "settings.json")) as settings_file:
+            plugins = json.load(settings_file).get("pluginConfigs") or {}
+        if any(value.get("options", {}).get("png_mode") is True
+               for key, value in plugins.items() if key.split("@")[0] == "ddd"):
+            return True
+    except (OSError, ValueError, AttributeError):
+        pass
+    return repo_config().get("png") is True
+
+
 def plain_language_problems(text, where, extra_plain=None, extra_acronyms=None):
     problems = []
     plain_words = {**PLAIN_WORDS, **(extra_plain or {})}
@@ -553,8 +567,6 @@ with sync_playwright() as p:
 
 def write_png(html_path):
     """Picture of the whole page, beside it. Never fails the page: says why instead."""
-    if os.environ.get("DDD_NO_PNG"):
-        return "png skipped: DDD_NO_PNG is set"
     png_path = os.path.splitext(os.path.abspath(html_path))[0] + ".png"
     environment = dict(os.environ)
     for name, folder in (("PYTHONPATH", "python"), ("PLAYWRIGHT_BROWSERS_PATH", "browsers"), ("LD_LIBRARY_PATH", "lib")):
@@ -600,7 +612,8 @@ def main():
         print(f"index {write_index(home)}")
     else:
         print(f"ok {os.path.abspath(output_path)}")
-    print(write_png(output_path))
+    if png_mode():
+        print(write_png(output_path))
 
 
 if __name__ == "__main__":

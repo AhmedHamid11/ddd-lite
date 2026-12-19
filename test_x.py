@@ -11,7 +11,7 @@ import unittest
 import unittest.mock
 import zlib
 
-os.environ["DDD_NO_PNG"] = "1"  # no browser in tests; TestPng fakes it
+os.environ["CLAUDE_CONFIG_DIR"] = tempfile.mkdtemp()  # PNG mode off unless a test turns it on
 HERE = os.path.dirname(os.path.abspath(__file__))
 X = os.path.join(HERE, "x.py")
 LINT = os.path.join(HERE, "lint.py")
@@ -228,9 +228,17 @@ class TestXPage(unittest.TestCase):
 
 class TestPng(unittest.TestCase):
     def write(self, run):
-        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.dict(os.environ, {"DDD_NO_PNG": ""}), \
-                unittest.mock.patch.object(x_mod.subprocess, "run", run):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(x_mod.subprocess, "run", run):
             return x_mod.write_png(os.path.join(folder, "x.html"))
+
+    def test_the_checkbox_turns_it_on(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": folder}):
+            self.assertFalse(x_mod.png_mode())
+            for value in (False, True):
+                with open(os.path.join(folder, "settings.json"), "w") as f:
+                    json.dump({"pluginConfigs": {"ddd@skills-dir": {"options": {"png_mode": value}}}}, f)
+                self.assertEqual(x_mod.png_mode(), value)
 
     def test_picture_lands_beside_the_page(self):
         def run(arguments, **_):
