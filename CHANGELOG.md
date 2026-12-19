@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-20 — ddd 2.15.0: PNG mode
+
+A "PNG mode" checkbox in the plugin settings (off by default; `"png": true` in
+`.ddd-config.json` where there is no checkbox). When on, `x.py` writes a PNG of
+each page and the stop hook holds back a reply that names a page without
+linking it. Needs Python Playwright with Chromium, installed normally or under
+`~/.local/share/ddd-render`. Also adds the Claude Code plugin files.
+
 ## 2026-12-18 — ddd 2.14.0: philosophize report as plain text
 
 The philosophize `reported` result is no longer a JSON record. It is one
