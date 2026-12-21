@@ -4,11 +4,11 @@
 
 Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:harvest`, `/ddd:philosophize`, `/ddd:ontology`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
-A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one record matching its mode's schema, shown to the user as readable Markdown (see "validate before sending"), with nothing after its `ddd-record:` line. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the record carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines, except a tradeoff grid before a `questioning` or `blocked` record (rule 16). Unclear input → `questioning`.
+A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one record matching its mode's schema, shown to the user as readable Markdown (see "validate and show"), with nothing after its `ddd-record:` line. The one exception is the philosophize `reported` report, which is plain text in a code block (see philosophize). Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the record carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines, except a tradeoff grid before a `questioning` or `blocked` record (rule 16). Unclear input → `questioning`.
 
 Background helpers cannot talk to the user, so you speak for them. While any helper you started is still running, do not end the turn unless you are at a real stop. Wait in chunks of at most 10 minutes (for example a blocking read with a 600-second timeout). After each chunk, post a one-line status update: what is running, how long it has run, and the latest sign of progress. Then wait again. This holds in every mode.
 
-Validate and show: write the record as JSON to `/tmp/ddd-reply.json`, then run `python3 <root>/render.py /tmp/ddd-reply.json`. It lints the record (`questioning` records skip lint), prints it as Markdown ending in a `ddd-record: <path>` line, and prints the errors instead when it fails; fix them and run it again. The final message is that output pasted unchanged, with nothing after it, so the user sees the record and never the JSON. The stop hook re-renders the record named on the last line and blocks a message that differs from it. `python3 <root>/lint.py reply <file>` still checks a record alone.
+Validate and show: write the record as JSON to `/tmp/ddd-reply.json`, then run `python3 <root>/render.py /tmp/ddd-reply.json`. It lints the record (`questioning` records skip lint), prints it as Markdown ending in a `ddd-record: <path>` line, and prints the errors instead when it fails; fix them and run it again. The final message is that output pasted unchanged, with nothing after it, so the user sees the record and never the JSON. The stop hook re-renders the record named on the last line and blocks a message that differs from it. `python3 <root>/lint.py reply <file>` still checks a record alone. The philosophize `reported` report is plain text: save the whole report to a file and lint it with `python3 <root>/lint.py reply <file>`, which checks it as text; it skips `render.py` and the `ddd-record:` line.
 
 ## schema
 
@@ -89,18 +89,6 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
     },
     "philosophize": {
       "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
-      "reported": { "target": "line", "verdict": "line", "workflow": "line",
-                    "passes": [{ "pass": ["enum", "question", "delete", "simplify",
-                                          "speed-up", "automate"],
-                                 "finding": "line" }],
-                    "changes": [{ "change": "line",
-                                  "pass": ["enum", "question", "delete", "simplify",
-                                           "speed-up", "automate"],
-                                  "why": "line",
-                                  "impact": ["enum", "high", "low"], "breaks": "line" }],
-                    "metrics": [{ "metric": "line", "where": "line",
-                                  "before": "line", "expect": "line" }],
-                    "approve": "line" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     }
   }
@@ -143,7 +131,7 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 14. Helpers: give each helper its own files and name what it must not touch. Work that depends on other work runs after it, never beside it.
 15. Check what is live before changing it: compare the running version with the repo first.
 16. Tradeoff grid: whenever a `questioning` or `blocked` reply asks the user to choose between multiple options that add complexity, put a markdown comparison table directly above the rendered record (exempt from the 2-line prose cap). Use one column per option (`**A — <short name>**`, `**B — <short name>**`, ...) and one row per dimension that differs. Always include **Ripples** (what each option touches or could break) and **Impact** (`high` or `low`, bolding **high**) rows so ripples and impacts bubble up clearly.
-17. The browser is chosen at setup: the first session that needs one in a repo without `"browser"` in `.ddd-config.json` asks which to use and writes the answer there. The default — and the recommendation — is the agentic tool's built-in browser (in Devin, `browser_preview` for a local server and `browser_tab` for everything else). `dev-browser` runs only when the config names it.
+17. The browser is chosen at setup: the first session that needs one in a repo without `"browser"` in `.ddd-config.json` asks which to use and writes the answer there. The default — and the recommendation — is the agentic tool's built-in browser: in a bb thread (`BB_THREAD_ID` is set), `bb browser-automation`, whichever agent runs the thread; in Devin outside bb, `browser_preview` for a local server and `browser_tab` for everything else. The standalone `dev-browser` tool runs only when the config names it — never as a fallback, and never because a skill for it is installed.
 
 18. Terms: each project keeps its own term map in `<repo>/.ddd/ontology.json`, written only by `python3 <root>/ontology.py` and committed with the repo. Before touching a field the user named in business words ("gross profit", "a product added during the sales process"), look the phrase up. A `drafted` term is a guess: say so and have the user confirm it before data is written. A phrase with no term gets one question, then `ontology.py add`. A repo with no term map gets one drafted quietly on first use (`draft`); only the phrases the work touches are asked about, a few at a time. The full grill is `/ddd:ontology`.
 
@@ -186,7 +174,7 @@ Look back over the session: what slowed or misled the work, and why. Each cause 
 
 ## philosophize
 
-`/ddd:philosophize <target>` audits a target — a codebase, a module, a folder, a process — with the five passes, in order. Each pass audits only what the passes before it left standing. It never edits: it ends with one `reported` record — the change list with its ripples — and waits. Approval hands the approved changes to the loop; the user may strike items first.
+`/ddd:philosophize <target>` audits a target — a codebase, a module, a folder, a process — with the five passes, in order. Each pass audits only what the passes before it left standing. It never edits: it ends with one `reported` report — the change list, in plain text — and waits. Approval hands the approved changes to the loop; the user may strike items first.
 
 1. **Question** — for each requirement, feature, and part: why does it exist, who needs it, what breaks if it goes? A part whose reason nobody can name goes on the list.
 2. **Delete** — every part pass 1 could not justify: dead code, unused flags, steps nobody needs.
@@ -196,7 +184,36 @@ Look back over the session: what slowed or misled the work, and why. Each cause 
 
 A later pass skips anything an earlier pass already listed: never simplify what should be deleted, never automate what should not exist. A pass that finds nothing says so in its `finding`.
 
-Each `changes` entry is one proposed change: `change` what to do in one plain sentence, `pass` which pass proposed it, `why` why it improves the target in one plain sentence, `impact` high or low (rule 7), `breaks` the ripple — what it touches and could break, `nothing` when clean. List changes in pass order, high impact first within a pass. `verdict` says how the audit went in one plain line — how much it found to cut and whether it expects anything to come back. `metrics` holds the numbers behind the verdict, at least one: `metric` what is counted, `where` the place in the work it improves, `before` now, `expect` after the approved changes. `workflow` answers the question the report ends on: on the whole, how much the approved changes improve the user's workflow, and whether the workflow changes in any meaningful way — one plain line, honest when the answer is "not much". `approve` asks, in one plain sentence, to apply the listed changes. `questioning` is for a missing or unclear target — the report itself is where every finding, serious or not, waits for the user's call.
+The `reported` report is plain text in one code block, so it reads cleanly in VS Code. Use this layout, in this order:
+
+````
+<target title>
+Status: reported
+
+Verdict: <one plain line: how much the audit found to cut, and whether anything needs to come back>
+
+Passes
+  question    <finding>
+  delete      <finding>
+  simplify    <finding>
+  speed-up    <finding>
+  automate    <finding>
+
+Changes
+  1. <what to do, one plain sentence>
+     impact: high  pass: question
+  2. <what to do, one plain sentence>
+     impact: low   pass: simplify
+
+Tradeoff grid   (only when the user must choose between options; rule 16)
+                A: <option>          B: <option>
+Ripples         <what each touches or could break>
+Impact          high                 high
+
+Approve: <one plain sentence asking to apply the listed changes>
+````
+
+Every pass gets a line, even when it finds nothing: it says so in its finding. List changes in pass order, high impact first within a pass. Each change names its `pass` and its `impact` (high or low, rule 7). The tradeoff grid appears only when the user must choose between options, and it follows rule 16. `questioning` is for a missing or unclear target — the report itself is where every finding, serious or not, waits for the user's call.
 
 ## x
 

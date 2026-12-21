@@ -30,7 +30,7 @@ Requires python3 and git. No Nushell.
 | `/ddd:harvest` | gather every retro into the learning file, group loop lessons into themes, propose fixes |
 | `/ddd:x` | turn a finished fix into an X-style post page that shows before vs after |
 | `/ddd:ontology` | build or refresh this project's term map: what each phrase means, when it is asked, and which fields it points to |
-| `/ddd:philosophize` | audit a codebase with the five passes — question, delete, simplify, speed up, automate — and report the change list with why each change helps, what it could break, and the numbers behind it |
+| `/ddd:philosophize` | audit a codebase with the five passes — question, delete, simplify, speed up, automate — and report the change list in one plain-text code block, with a tradeoff grid when you must choose |
 
 `loop` is the default for any change request; bug reports start in `diagnose`.
 

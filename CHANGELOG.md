@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-21 — ddd 2.15.0: readable replies, no JSON on screen
+## 2026-12-21 — ddd 2.16.0: readable replies, no JSON on screen
 
 Replies are now shown as structured Markdown: a heading, labelled fields,
 and tables for lists of records. The agent still writes the record as JSON to
@@ -9,7 +9,7 @@ a file; the new `render.py` lints it and prints the Markdown, ending in a
 reply that differs from it or has text after the line, so what you read is
 exactly what was checked. `lint.py reply` no longer needs a code fence.
 
-## 2026-12-21 — ddd 2.14.0: ontology (term map)
+## 2026-12-21 — ddd 2.15.0: ontology (term map)
 
 New `/ddd:ontology` mode and `ontology.py`. Each project keeps a term map in
 `<repo>/.ddd/ontology.json`: a phrase ("gross profit", "product added during
@@ -28,6 +28,24 @@ are asked about. `draft` guesses terms from money and status words, formulas,
 and repeated column names, and spots renamed fields (`retarget` moves the
 terms and logs why). Retro now runs `draft` and `report`, corrects the map, and
 lists each correction in a new required `ontology_fixes` field.
+
+## 2026-12-18 — ddd 2.14.0: philosophize report as plain text
+
+The philosophize `reported` result is no longer a JSON record. It is one
+plain-text report in a code block, so it reads cleanly in VS Code: Status,
+Verdict, the five passes, numbered Changes with impact and pass, an optional
+tradeoff grid, and the Approve line. `lint.py reply` checks that text. The
+`metrics` and `workflow` fields and the per-change `why` and `breaks` fields
+are gone from the report.
+
+## 2026-12-17 — ddd 2.13.1: bb's built-in browser comes first
+
+Rule 17 now names the built-in browser for bb: in a bb thread
+(`BB_THREAD_ID` is set) browser work uses `bb browser-automation`, whichever
+agent runs the thread. Devin's `browser_preview` and `browser_tab` apply
+outside bb. The standalone `dev-browser` tool still runs only when
+`.ddd-config.json` names it — never as a fallback, and never because a skill
+for it is installed.
 
 ## 2026-12-16 — ddd 2.13.0: browser choice at setup
 
