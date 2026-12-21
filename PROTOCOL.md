@@ -2,13 +2,13 @@
 
 `<root>` below is the folder that holds this file. `<home>` is `$DDD_HOME` if set, else `~/Documents/ddd`.
 
-Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:harvest`, `/ddd:philosophize`. `loop` is the default for any change request; bug reports start in `diagnose`.
+Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:harvest`, `/ddd:philosophize`, `/ddd:ontology`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
-A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one JSON record matching its mode's schema, inside a ```` ```json ```` code fence, with nothing after it. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the fence carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines, except a tradeoff grid before a `questioning` or `blocked` record (rule 16). Unclear input → `questioning`.
+A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one record matching its mode's schema, shown to the user as readable Markdown (see "validate before sending"), with nothing after its `ddd-record:` line. Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the record carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines, except a tradeoff grid before a `questioning` or `blocked` record (rule 16). Unclear input → `questioning`.
 
 Background helpers cannot talk to the user, so you speak for them. While any helper you started is still running, do not end the turn unless you are at a real stop. Wait in chunks of at most 10 minutes (for example a blocking read with a 600-second timeout). After each chunk, post a one-line status update: what is running, how long it has run, and the latest sign of progress. Then wait again. This holds in every mode.
 
-Validate before sending: write the record to `/tmp/ddd-reply.json`, then run `python3 <root>/lint.py reply /tmp/ddd-reply.json`. `questioning` records may skip lint. Every other variant must lint clean.
+Validate and show: write the record as JSON to `/tmp/ddd-reply.json`, then run `python3 <root>/render.py /tmp/ddd-reply.json`. It lints the record (`questioning` records skip lint), prints it as Markdown ending in a `ddd-record: <path>` line, and prints the errors instead when it fails; fix them and run it again. The final message is that output pasted unchanged, with nothing after it, so the user sees the record and never the JSON. The stop hook re-renders the record named on the last line and blocks a message that differs from it. `python3 <root>/lint.py reply <file>` still checks a record alone.
 
 ## schema
 
@@ -63,7 +63,8 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
       "recorded": { "causes": [{ "cause": "line",
                                  "kind": ["enum", "navigation", "missing-check", "unclear-standard",
                                           "tool-friction", "missing-access", "bad-instructions"] }],
-                    "lessons": ["line"], "structural_fixes": ["line"], "harvest_due": "bool" },
+                    "lessons": ["line"], "structural_fixes": ["line"], "ontology_fixes": ["line"],
+                    "harvest_due": "bool" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "x": {
@@ -76,6 +77,14 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
                                   "where": ["enum", "loop", "script", "repo"],
                                   "status": ["enum", "open", "adopted", "skipped"] }],
                      "learning": "path" },
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
+    },
+    "ontology": {
+      "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
+      "defined": { "project": "line", "catalog": "line",
+                   "terms": [{ "term": "line", "when": "line", "fields": "line",
+                               "status": ["enum", "confirmed", "drafted"] }],
+                   "gaps": ["line"], "path": "path" },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     },
     "philosophize": {
@@ -106,10 +115,10 @@ Every record starts with `"mode"` and `"status"`; the variant's fields complete 
 
 Every step is recorded with `python3 <root>/loop.py <step> <thread folder> ...` (thread folder: see "x"). It keeps the record in `<thread folder>/loop.json` and refuses a step taken out of order: it prints why and exits 1. A refusal is not a stop; do what it says and run the step again.
 
-1. **Read lessons** — in the repo, run `python3 <root>/harvest.py lessons` and apply what fits. Record it: `loop.py start <folder> "<lesson ids used, or none apply>"`.
-2. **Grill yourself** — list every open question, write your recommendation for each, and ripple it. A safe one is adopted without asking and listed under the spec's Decisions. A serious one (rule 5) is recorded with `loop.py question <folder> "<question>" "<recommendation>"`, sent to the user in one `questioning` record (serious ones together, each with your recommendation, preceded by a tradeoff grid when options add complexity — rule 16), and their call is recorded with `loop.py decide <folder> <number> "<their call>"`. A new question that comes up later in the loop is handled the same way.
+1. **Read lessons** — in the repo, run `python3 <root>/harvest.py lessons` and apply what fits. Then run `python3 <root>/ontology.py lookup "<phrase>"` for each business phrase in the request (rule 18). With no `<repo>/.ddd/ontology.json` yet, first run `python3 <root>/ontology.py draft` without announcing it. Record it: `loop.py start <folder> "<lesson ids used, or none apply>"`.
+2. **Grill yourself** — list every open question, write your recommendation for each, and ripple it. A safe one is adopted without asking and listed under the spec's Decisions. A serious one (rule 5) is recorded with `loop.py question <folder> "<question>" "<recommendation>"`, sent to the user in one `questioning` record (serious ones together, each with your recommendation, preceded by a tradeoff grid when options add complexity — rule 16), and their call is recorded with `loop.py decide <folder> <number> "<their call>"`. A phrase with no term, a `drafted` term, or several situations that fit is an open question, and only the phrases this request touches are asked about: recommend the field, and a write to production data makes it serious. A call the user makes about a term is saved with `ontology.py add` or `confirm`. A new question that comes up later in the loop is handled the same way.
 3. **Spec** — write the spec (see "spec") and lint it. It carries the outcome, what done looks like, the decisions made for the user, and the ripples.
-4. **Ripple the spec** — map what else the spec touches. Each hit gets an impact, `high` or `low` (rule 7). A hit with a clear simple fix: put the fix in the spec and ripple again. A hit with no clear fix, or a serious decision: back to the user (with a tradeoff grid when options add complexity — rule 16). Record the round: `loop.py ripple <folder>`. It refuses while a question is unsettled or the spec fails its check, and while the spec is newer than its last ripple.
+4. **Ripple the spec** — map what else the spec touches. Run `ontology.py uses <field>` for each field the spec changes; a term that points at it is a hit. Each hit gets an impact, `high` or `low` (rule 7). A hit with a clear simple fix: put the fix in the spec and ripple again. A hit with no clear fix, or a serious decision: back to the user (with a tradeoff grid when options add complexity — rule 16). Record the round: `loop.py ripple <folder>`. It refuses while a question is unsettled or the spec fails its check, and while the spec is newer than its last ripple.
 5. **Build** — make the change the spec describes. Take the lazy path: the simplest change that keeps code quality high. First run `loop.py build <folder>`: it refuses until the spec's last ripple matches the spec as it now stands. Each atom is its own commit and its own PR. Branch each atom from main unless it needs an earlier atom's changes; then branch from that atom and target its PR there. Bookkeeping (version bump, changelog) rides on the last atom, never its own PR. Merge a stack with `stack.py merge` (see rules).
 6. **Verify** — once, after the build. Run the checks and exercise the real user path end to end, taking pictures as you go. Open every picture and output yourself before calling a claim proven; check the real records, not a summary of them. If the build went beyond the spec, update the spec and ripple the difference first. A failed check goes back to build. Record the result: `loop.py verify <folder> pass|fail|drift`. `fail` reopens build; `drift` means the build went beyond the spec, and `pass` is then refused until the updated spec is rippled clean. A change to agent behaviour is exercised in a live session with `python3 <root>/realcheck.py "<prompt>" <out dir>`. Then build the proof page (rule 12).
 7. **Ready** — send one `ready` record. `atoms` has one entry for each spec atom, each naming the atom and its PR link. `claims` has one entry for each "done looks like" line. `ripples` lists every hit, high impact first. `approve` asks for the production deploy in one plain sentence. `thread` names the thread folder. Lint rejects the record unless `loop.json` there shows the loop verified, the spec unchanged since its last ripple, an atom entry for each spec atom, a claim for each done line, and every ripple listed.
@@ -133,8 +142,22 @@ The loop stops only for a serious decision and `ready`. It never runs retro; the
 13. `loop.json` is written only by `loop.py` — never by hand, and never to get past a refusal.
 14. Helpers: give each helper its own files and name what it must not touch. Work that depends on other work runs after it, never beside it.
 15. Check what is live before changing it: compare the running version with the repo first.
-16. Tradeoff grid: whenever a `questioning` or `blocked` reply asks the user to choose between multiple options that add complexity, put a markdown comparison table directly above the JSON record (exempt from the 2-line prose cap). Use one column per option (`**A — <short name>**`, `**B — <short name>**`, ...) and one row per dimension that differs. Always include **Ripples** (what each option touches or could break) and **Impact** (`high` or `low`, bolding **high**) rows so ripples and impacts bubble up clearly.
+16. Tradeoff grid: whenever a `questioning` or `blocked` reply asks the user to choose between multiple options that add complexity, put a markdown comparison table directly above the rendered record (exempt from the 2-line prose cap). Use one column per option (`**A — <short name>**`, `**B — <short name>**`, ...) and one row per dimension that differs. Always include **Ripples** (what each option touches or could break) and **Impact** (`high` or `low`, bolding **high**) rows so ripples and impacts bubble up clearly.
 17. The browser is chosen at setup: the first session that needs one in a repo without `"browser"` in `.ddd-config.json` asks which to use and writes the answer there. The default — and the recommendation — is the agentic tool's built-in browser (in Devin, `browser_preview` for a local server and `browser_tab` for everything else). `dev-browser` runs only when the config names it.
+
+18. Terms: each project keeps its own term map in `<repo>/.ddd/ontology.json`, written only by `python3 <root>/ontology.py` and committed with the repo. Before touching a field the user named in business words ("gross profit", "a product added during the sales process"), look the phrase up. A `drafted` term is a guess: say so and have the user confirm it before data is written. A phrase with no term gets one question, then `ontology.py add`. A repo with no term map gets one drafted quietly on first use (`draft`); only the phrases the work touches are asked about, a few at a time. The full grill is `/ddd:ontology`.
+
+## ontology
+
+`/ddd:ontology` builds or refreshes the term map for the project in the current folder. Existing projects start here. It writes `<repo>/.ddd/ontology.json` and the readable `ontology.md` beside it; every write goes through `ontology.py` (rule 18).
+
+1. **Catalog** — run `python3 <root>/ontology.py draft`. It lists every real field it can find: SQL tables, Prisma models, Django and SQLAlchemy models, Salesforce field files. Anything it prints as `stale` is a term whose field is gone: fix or remove it. If it finds no fields, say so in `gaps` and take field names from the code, API docs, and exports instead.
+2. **Collect phrases** — read what people say about the work: README and docs, CLAUDE.md, tests, UI labels, report and query names, commit and PR titles, and the repo's lessons (`harvest.py lessons`). List the business phrases that name a number, record, or step. Prefer phrases that are ambiguous or that appear in more than one place.
+3. **Draft terms** — for each phrase, one `ontology.py add "<term>" --means "<plain meaning>" --when "<the situation it is asked under>" --field <field>...` per situation. List the field that wins first. Add every look-alike field under `--not`, and everyday wordings under `--alias`. A field that fails the catalog check is refused: use the closest one it names. Draft terms stay `drafted`.
+4. **Grill** — run `python3 <root>/ontology.py questions`. Send what it prints in one `questioning` record, each question with its recommendation (a tradeoff grid first when options add complexity, rule 16). Record every answer: `ontology.py confirm "<term>" --when "<situation>"` to accept a term, `ontology.py add ...` to change one, `ontology.py ignore "<term>" --when "<situation>"` for a guess that is not a business term, `ontology.py retarget <old> <new>` for a stale one. Then run `questions` again and ask again. Stop when it prints `nothing left to ask`, or when the user says stop. Never confirm a term the user has not seen.
+5. **Check** — run `python3 <root>/ontology.py check` and fix what it prints. Reply with one `defined` record: `catalog` says how many fields were found, `terms` lists each term with its situation, fields, and status, `gaps` lists phrases you could not place, and `path` is the `ontology.md` file.
+
+Run it again after a schema change, after a term turns out wrong, or when `check` reports stale terms. A later run changes only what the new facts change.
 
 ## spec
 
@@ -159,7 +182,7 @@ Standalone `/ddd:grill` runs loop steps 1 to 3 and stops with `spec_ready`.
 
 ## retro
 
-Look back over the session: what slowed or misled the work, and why. Each cause gets one `kind`. Save every lesson that will help a future session with `retro.py add` (rule 11): a short id, a one-line summary, at most 8 body lines. The loop reads lessons at step 1. `structural_fixes` names changes to tools, checks, or docs that stop the cause from recurring. `harvest_due` comes from `retro.py`'s output; when it is true, tell the user plainly that lessons wait for a harvest.
+Look back over the session: what slowed or misled the work, and why. Each cause gets one `kind`. Save every lesson that will help a future session with `retro.py add` (rule 11): a short id, a one-line summary, at most 8 body lines. The loop reads lessons at step 1. Retro also corrects the term map (rule 18): run `python3 <root>/ontology.py draft` (it makes the map if the repo has none), then `python3 <root>/ontology.py report`. Fix everything `report` lists: `retarget` a renamed field, `add` or `confirm` a term the session taught, `ignore` a bad guess, and answer any open question this session already settled. `ontology_fixes` lists each correction in one plain line, with the reason; it is `[]` only when `report` found nothing and the session taught nothing. `structural_fixes` names changes to tools, checks, or docs that stop the cause from recurring. `harvest_due` comes from `retro.py`'s output; when it is true, tell the user plainly that lessons wait for a harvest.
 
 ## philosophize
 

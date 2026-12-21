@@ -11,6 +11,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import learning
 import lint
+import render
 
 
 def sessions_dir():
@@ -40,28 +41,34 @@ def session_ledger(session_path):
     return stored.get("ledger"), stored.get("prompt_id")
 
 
-def last_record_fence(message):
-    fences = re.findall(r"```json\s*(.*?)```", message or "", re.DOTALL)
-    for fence in reversed(fences):
+def last_record(message):
+    for path in reversed(re.findall(rf"^{re.escape(render.FOOTER_PREFIX)}(.+?)\s*$", message or "", re.MULTILINE)):
         try:
-            reply = json.loads(fence)
-        except ValueError:
+            reply = render.load_record(path)
+        except (OSError, ValueError):
             continue
         if isinstance(reply, dict) and "mode" in reply and "status" in reply:
-            return fence, reply
+            return path, reply
     return None, None
 
 
 def ends_with_record(message):
-    _, reply = last_record_fence(message)
+    _, reply = last_record(message)
     return reply is not None
 
 
 def record_lint_errors(message):
-    fence, reply = last_record_fence(message)
-    if reply is None or reply.get("status") == "questioning":
+    path, reply = last_record(message)
+    if reply is None:
         return []
-    return lint.reply_errors("```json\n" + fence + "\n```\n", no_paths=False)
+    errors = []
+    if not (message or "").rstrip().endswith(render.footer(path)):
+        errors.append("nothing may come after the ddd-record line")
+    if render.render(reply) not in message:
+        errors.append("the reply does not match its record: paste render.py's output unchanged")
+    if reply.get("status") != "questioning":
+        errors += lint.reply_errors(json.dumps(reply), no_paths=False)
+    return errors
 
 
 def stop(payload):

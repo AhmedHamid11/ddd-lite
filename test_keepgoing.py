@@ -96,37 +96,46 @@ class TestStop(KeepGoingCase):
         self.start_loop()
         self.assertIsNone(self.blocks(self.stop(prompt_id="p2")))
 
+    def reply_message(self, record, before=""):
+        import render
+        path = os.path.join(self.tmp.name, "reply.json")
+        with open(path, "w") as record_file:
+            json.dump(record, record_file)
+        return before + render.render(record) + "\n" + render.footer(path) + "\n"
+
+    BLOCKED = {"mode": "loop", "status": "blocked", "gap": "g", "question": "q?", "recommended": "r"}
+
     def test_halt_ending_in_a_valid_record_is_allowed(self):
         self.start_loop()
-        message = ('Done.\n```json\n'
-                   '{"mode": "loop", "status": "blocked", "gap": "g", "question": "q?", "recommended": "r"}'
-                   '\n```\n')
-        self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
+        self.assertIsNone(self.blocks(self.stop(last_assistant_message=self.reply_message(self.BLOCKED))))
 
     def test_halt_with_tradeoff_grid_before_blocked_record_is_allowed(self):
         self.start_loop()
-        message = (
-            '| | **A — Replace now** | **B — Shadow first** |\n'
-            '|---|---|---|\n'
-            '| Work left | Rewrite schema | Two-step migration |\n'
-            '| Ripples | Breaks billing export | Export switches in step 2 |\n'
-            '| Impact | **high** | low |\n\n'
-            '```json\n'
-            '{"mode": "loop", "status": "blocked", "gap": "pick migration path", '
-            '"question": "A or B?", "recommended": "B — Shadow first"}'
-            '\n```\n'
-        )
-        self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
+        grid = ('| | **A — Replace now** | **B — Shadow first** |\n'
+                '|---|---|---|\n'
+                '| Ripples | Breaks billing export | Export switches in step 2 |\n'
+                '| Impact | **high** | low |\n\n')
+        self.assertIsNone(self.blocks(self.stop(last_assistant_message=self.reply_message(self.BLOCKED, grid))))
 
     def test_halt_ending_in_an_invalid_record_is_blocked(self):
-        message = 'Done.\n```json\n{"mode": "loop", "status": "ready"}\n```\n'
+        message = self.reply_message({"mode": "loop", "status": "ready"})
         decision = self.blocks(self.stop(last_assistant_message=message))
         self.assertEqual(decision["decision"], "block")
         self.assertIn("ddd reply failed lint", decision["reason"])
 
     def test_questioning_record_skips_lint(self):
-        message = '```json\n{"mode": "loop", "status": "questioning"}\n```\n'
+        message = self.reply_message({"mode": "loop", "status": "questioning"})
         self.assertIsNone(self.blocks(self.stop(last_assistant_message=message)))
+
+    def test_reply_that_differs_from_its_record_is_blocked(self):
+        message = self.reply_message(self.BLOCKED).replace("q?", "something else")
+        decision = self.blocks(self.stop(last_assistant_message=message))
+        self.assertIn("does not match its record", decision["reason"])
+
+    def test_text_after_the_record_line_is_blocked(self):
+        message = self.reply_message(self.BLOCKED) + "One more thing.\n"
+        decision = self.blocks(self.stop(last_assistant_message=message))
+        self.assertIn("nothing may come after", decision["reason"])
 
     def test_second_halt_in_a_row_is_allowed(self):
         self.start_loop()

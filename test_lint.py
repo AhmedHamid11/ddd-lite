@@ -198,16 +198,6 @@ class TestReply(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("<=160", r.stdout)
 
-    def test_missing_fence(self):
-        rec = {"mode": "loop", "status": "questioning",
-               "questions": [{"question": "a", "recommended": "b"}]}
-        f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
-        f.write(json.dumps(rec))
-        f.close()
-        r = run_lint("reply", f.name)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("```json", r.stdout)
-
     def test_nonexistent_path(self):
         rec = {"mode": "loop", "status": "ready", "outcome": "d",
                "rounds": ["1"], "atoms": [{"atom": "a", "pr": "n"}],
@@ -223,7 +213,7 @@ class TestReply(unittest.TestCase):
     def test_enum_violation(self):
         rec = {"mode": "retro", "status": "recorded",
                "causes": [{"cause": "x", "kind": "not-a-kind"}],
-               "lessons": ["l"], "structural_fixes": ["s"], "harvest_due": False}
+               "lessons": ["l"], "structural_fixes": ["s"], "ontology_fixes": [], "harvest_due": False}
         r = run_lint("reply", write_reply(rec))
         self.assertEqual(r.returncode, 1)
         self.assertIn("not in", r.stdout)

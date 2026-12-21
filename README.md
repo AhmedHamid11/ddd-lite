@@ -29,6 +29,7 @@ Requires python3 and git. No Nushell.
 | `/ddd:retro` | record causes, lessons, and structural fixes from a session |
 | `/ddd:harvest` | gather every retro into the learning file, group loop lessons into themes, propose fixes |
 | `/ddd:x` | turn a finished fix into an X-style post page that shows before vs after |
+| `/ddd:ontology` | build or refresh this project's term map: what each phrase means, when it is asked, and which fields it points to |
 | `/ddd:philosophize` | audit a codebase with the five passes — question, delete, simplify, speed up, automate — and report the change list with why each change helps, what it could break, and the numbers behind it |
 
 `loop` is the default for any change request; bug reports start in `diagnose`.
@@ -55,15 +56,17 @@ decide the work is done.
 ## How it runs
 
 - A turn that delivers a mode's result, asks for a decision, or stops ends with
-  exactly one JSON record inside a ```` ```json ```` code fence, with nothing
-  after it. A question from you gets a plain-words answer with no record: 3 to 5
+  exactly one record, shown to you as readable Markdown (headed sections and
+  tables, no JSON), with nothing after its `ddd-record:` line. A question from you gets a plain-words answer with no record: 3 to 5
   short lines, the answer first, one next step last.
   When a `questioning` or `blocked` reply asks you to choose between options
   that add complexity, it puts a markdown tradeoff grid directly above the
-  JSON record with options as columns, differing dimensions as rows, and
+  record with options as columns, differing dimensions as rows, and
   explicit **Ripples** and **Impact** (`high`/`low`) rows.
   Mid-turn, between tool calls, a one-line plain status update is fine; it
   never ends the turn. The schema lives in `PROTOCOL.md` as a ```json block.
+  `render.py <record.json>` lints a record and prints it as that Markdown; the
+  stop hook re-renders the record and blocks a reply that differs from it.
 - Background helpers cannot talk to you, so the agent speaks for them: while a
   helper runs it waits in chunks of at most 10 minutes and posts a one-line
   update after each instead of ending the turn.
@@ -84,6 +87,13 @@ decide the work is done.
   loop's `ready` record unless that ledger shows the loop finished. The tool
   checks order and evidence; whether a decision is safe or serious is still
   judged by the agent, and its reasons are in the ledger for you to review.
+- `ontology.py` keeps the project's term map in `<repo>/.ddd/ontology.json`:
+  `draft` catalogs the real fields (SQL, Prisma, Django and SQLAlchemy,
+  Salesforce), guesses terms, and spots renamed fields (`retarget` fixes them),
+  `questions` ranks what the map is unsure about for the grill, `report` feeds retro, `add` maps a phrase to fields and refuses a field that is not in
+  the catalog, `lookup` answers "which field is gross profit here", `uses` lists
+  the terms that touch a field, `check` finds terms whose field is gone. The
+  loop looks phrases up at the start and checks the fields a spec changes.
 - `retro.py add` writes lessons to `<home>/learning.json` and refreshes `learning.md`.
 - Proof is always a page. Every mode that shows proof (verify, build,
   diagnose, and loop's `ready`) builds an X-style page with `/ddd:x` and names it

@@ -154,8 +154,6 @@ def reply_errors(raw, no_paths=False):
         want = sorted(list(variant.keys()) + ["status", "mode"])
         if want != base:
             return [f"top-level keys {','.join(base)} != required {','.join(want)}"]
-        if not any(l.strip().startswith("```json") for l in raw.splitlines()):
-            return ["reply must be emitted inside a ```json code fence"]
         errors = []
         for k, t in variant.items():
             errors += check(reply[k], t, k, no_paths)

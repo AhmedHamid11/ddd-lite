@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-12-21 — ddd 2.15.0: readable replies, no JSON on screen
+
+Replies are now shown as structured Markdown: a heading, labelled fields,
+and tables for lists of records. The agent still writes the record as JSON to
+a file; the new `render.py` lints it and prints the Markdown, ending in a
+`ddd-record: <path>` line. The stop hook re-renders that record and blocks a
+reply that differs from it or has text after the line, so what you read is
+exactly what was checked. `lint.py reply` no longer needs a code fence.
+
+## 2026-12-21 — ddd 2.14.0: ontology (term map)
+
+New `/ddd:ontology` mode and `ontology.py`. Each project keeps a term map in
+`<repo>/.ddd/ontology.json`: a phrase ("gross profit", "product added during
+the sales process"), the situation it is asked under, the fields it points to
+(first wins), and the look-alike fields it is not. `draft` catalogs real fields
+from SQL, Prisma, Django and SQLAlchemy models, and Salesforce field files;
+`add` refuses a field missing from the catalog; `lookup`, `uses`, and `check`
+read it. The loop looks phrases up at step 1, treats an unmapped phrase as an
+open question at step 2, and checks `uses` for each changed field at step 4
+(rule 18). Inspired by NVIDIA Auto Ontology, without its graph store or servers.
+
+First run: `/ddd:ontology` is the full grill (`questions` ranks what the map is
+unsure about, one round at a time, until nothing is left). A repo with no map
+gets one drafted quietly on first use, and only the phrases the work touches
+are asked about. `draft` guesses terms from money and status words, formulas,
+and repeated column names, and spots renamed fields (`retarget` moves the
+terms and logs why). Retro now runs `draft` and `report`, corrects the map, and
+lists each correction in a new required `ontology_fixes` field.
+
 ## 2026-12-16 — ddd 2.13.0: browser choice at setup
 
 Browser work — opening pages, clicking, reading the screen, taking pictures
