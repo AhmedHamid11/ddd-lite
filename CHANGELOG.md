@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-21 — ddd 2.17.0: PNG mode and the Claude Code port
+
+Claude Code is now a first-class home for the harness. The plugin carries a
+`.claude-plugin/plugin.json` and `hooks/hooks.json`, so Claude Code installs it
+directly; the Devin files stay. The hooks read Claude Code's `Bash` results
+(`stdout`), `realcheck.py` runs a live check with `claude -p` when it is
+started from Claude Code, and rules 1 and 17 name the Claude Code tools.
+
+PNG mode: a "PNG mode" checkbox in the plugin settings (off by default;
+`"png": true` in `.ddd-config.json` where there is no checkbox). When on,
+`x.py` writes a PNG of each page and the stop hook holds back a reply that
+names a page without linking it. Needs Python Playwright with Chromium,
+installed normally or under `~/.local/share/ddd-render`.
+
 ## 2026-12-21 — ddd 2.16.0: readable replies, no JSON on screen
 
 Replies are now shown as structured Markdown: a heading, labelled fields,

@@ -1,0 +1,14 @@
+{
+  "name": "ddd-lite",
+  "owner": {
+    "name": "Ahmed Hamid"
+  },
+  "plugins": [
+    {
+      "name": "ddd",
+      "source": "./",
+      "description": "Grill, spec, ripple, build, verify loop with typed replies and X-style proof pages"
+    }
+  ],
+  "description": "ddd: a grill, spec, ripple, build, verify loop with typed replies and X-style proof pages"
+}

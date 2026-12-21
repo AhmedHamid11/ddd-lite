@@ -28,7 +28,7 @@ class RealCheckCase(unittest.TestCase):
             devin_file.write(FAKE_DEVIN)
         os.chmod(devin_path, 0o755)
         self.out = os.path.join(self.tmp.name, "out")
-        self.env = dict(os.environ, PATH=self.tmp.name + ":" + os.environ["PATH"])
+        self.env = dict(os.environ, DDD_AGENT="devin", PATH=self.tmp.name + ":" + os.environ["PATH"])
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -48,6 +48,16 @@ class RealCheckCase(unittest.TestCase):
     def test_nonzero_exit_mirrors(self):
         result = self.run_check(DEVIN_EXIT="3")
         self.assertEqual(result.returncode, 3)
+
+    def test_agent_override_picks_claude(self):
+        claude_path = os.path.join(self.tmp.name, "claude")
+        with open(claude_path, "w") as claude_file:
+            claude_file.write("#!/usr/bin/env python3\nprint('fake claude ran')\n")
+        os.chmod(claude_path, 0o755)
+        result = self.run_check(DDD_AGENT="claude")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(self.out, "run.json")) as export_file:
+            self.assertIn("fake claude ran", export_file.read())
 
     def test_timeout_exits_one(self):
         result = subprocess.run([sys.executable, REALCHECK, "slow", self.out,

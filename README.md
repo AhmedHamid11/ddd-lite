@@ -16,6 +16,20 @@ devin plugins install --local /path/to/ddd-lite -y
 
 Requires python3 and git. No Nushell.
 
+### Claude Code
+
+```bash
+claude plugin marketplace add AhmedHamid11/ddd-lite
+claude plugin install ddd@ddd-lite
+```
+
+From a local clone, `claude --plugin-dir /path/to/ddd-lite` loads it for one
+session. The Claude plugin files are `.claude-plugin/` and `hooks/hooks.json`;
+the Devin files (`.devin-plugin/`, `hooks.json`) stay beside them. Both read
+the same `PROTOCOL.md` and the same scripts. `start.sh` and
+`trace-summary.py` are Devin-only; in Claude Code, `realcheck.py` runs the live
+check with `claude -p`.
+
 ## Commands
 
 | Command | Purpose |
