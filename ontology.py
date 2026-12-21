@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ddd ontology: one project's terms mapped to the real fields behind them, in <repo>/.ddd/ontology.json.
-Subcommands: draft | add | confirm | ignore | retarget | questions | report | report | lookup | uses | list | check."""
+Subcommands: draft | add | confirm | ignore | split | retarget | questions | report | report | lookup | uses | list | check."""
 import argparse
 import datetime
 import difflib
@@ -49,7 +49,17 @@ def load():
     for entry in data["terms"]:
         entry.setdefault("history", [])
         entry.setdefault("origin", "user")
+        entry.setdefault("applies", "one")
     return data
+
+
+EVERYWHERE = "on every object that has it"
+
+
+def fields_line(entry):
+    if entry["applies"] == "all":
+        return f"Applies to all of: {', '.join(entry['fields']) or 'none'}"
+    return f"Fields (first wins): {', '.join(entry['fields']) or 'none'}"
 
 
 def render(data):
@@ -57,7 +67,7 @@ def render(data):
     for term in sorted(data["terms"], key=lambda entry: (entry["term"].lower(), entry["when"].lower())):
         lines.append(f"## {term['term']} — {term['when']} ({term['status']})")
         lines.append(f"Means: {term['means']}")
-        lines.append(f"Fields (first wins): {', '.join(term['fields']) or 'none'}")
+        lines.append(fields_line(term))
         if term["not"]:
             lines.append(f"Not: {', '.join(term['not'])}")
         if term["aliases"]:
@@ -212,23 +222,29 @@ def auto_meaning(entry):
 
 
 def propose_terms(data):
-    column_counts = {}
+    data["terms"] = [entry for entry in data["terms"] if not (entry["origin"] == "auto" and entry["status"] == "drafted")]
+    column_groups = {}
     for entry in data["catalog"]:
-        key = " ".join(column_words(entry["field"]))
-        column_counts[key] = column_counts.get(key, 0) + 1
+        column_groups.setdefault(" ".join(column_words(entry["field"])), []).append(entry)
     covered = {name.lower() for term in data["terms"] for name in term["fields"] + term["not"]}
     added = 0
-    for entry in data["catalog"]:
-        table = entry["field"].split(".")[0]
-        term_name = entry.get("label") or " ".join(column_words(entry["field"]))
-        key = f"{term_name.lower()}|on {table}".lower()
-        if entry["field"].lower() in covered or key in data["ignored"] or not is_interesting(entry, column_counts):
+    for column_name, entries in column_groups.items():
+        entries = [entry for entry in entries if entry["field"].lower() not in covered]
+        if not entries or not any(is_interesting(entry, {column_name: len(column_groups[column_name])})
+                                  for entry in entries):
             continue
-        if find_term(data, term_name, f"on {table}"):
+        shared = len({entry["field"].split(".")[0] for entry in entries}) > 1
+        label_source = entries[0].get("label") or column_name
+        when = EVERYWHERE if shared else f"on {entries[0]['field'].split('.')[0]}"
+        if f"{label_source}|{when}".lower() in data["ignored"] or find_term(data, label_source, when):
             continue
-        data["terms"].append({"term": term_name, "when": f"on {table}", "means": auto_meaning(entry),
-                              "fields": [entry["field"]], "not": [], "aliases": [], "status": "drafted",
-                              "origin": "auto", "history": [], "updated": datetime.date.today().isoformat()})
+        means = (auto_meaning(entries[0]) if not shared else
+                 f"the {column_name} value, on {', '.join(entry['field'].split('.')[0] for entry in entries)}; "
+                 f"guessed to mean the same on each")
+        data["terms"].append({"term": label_source, "when": when, "means": means,
+                              "fields": [entry["field"] for entry in entries], "not": [], "aliases": [],
+                              "status": "drafted", "origin": "auto", "applies": "all" if shared else "one",
+                              "history": [], "updated": datetime.date.today().isoformat()})
         added += 1
     return added
 
@@ -250,6 +266,29 @@ def run_draft(arguments):
         guess = rename_guess(data, gone_field, previous_names) if previous_names else None
         print(f"stale: {problem}" + (f"; renamed to {guess}? run `ontology.py retarget {gone_field} {guess}`"
                                        if guess else ""))
+
+
+def run_split(arguments):
+    parser = argparse.ArgumentParser(prog="ontology.py split")
+    parser.add_argument("term")
+    parsed = parser.parse_args(arguments)
+    data = load()
+    shared = [entry for entry in data["terms"] if entry["term"].lower() == parsed.term.lower()
+              and entry["applies"] == "all"]
+    if not shared:
+        print(f"no shared term: {parsed.term}")
+        sys.exit(1)
+    for entry in shared:
+        data["terms"].remove(entry)
+        for name in entry["fields"]:
+            table = name.split(".")[0]
+            data["terms"].append({**entry, "when": f"on {table}", "fields": [name], "applies": "one",
+                                  "status": "drafted", "origin": "user",
+                                  "history": entry["history"] + [{"date": datetime.date.today().isoformat(),
+                                                                  "change": f"split from {entry['when']}",
+                                                                  "because": "the meaning differs per object"}]})
+    save(data)
+    print(f"ok {parsed.term} split into one entry per object")
 
 
 def run_ignore(arguments):
@@ -301,23 +340,17 @@ def open_questions(data):
     for problem, gone_field in stale_problems(data):
         questions.append((4, "stale", problem,
                           f"point it at the new field, or drop it with `ontology.py ignore`"))
-    by_name = {}
-    for entry in data["terms"]:
-        by_name.setdefault(entry["term"].lower(), []).append(entry)
-    for name, entries in by_name.items():
-        unsettled = [entry for entry in entries if entry["status"] == "drafted"]
-        if len(entries) > 1 and unsettled:
-            situations = "; ".join(f"{entry['when']} -> {', '.join(entry['fields'])}" for entry in entries)
-            questions.append((3, "ambiguous", f"'{name}' fits {len(entries)} places ({situations}). "
-                              f"Which one do you mean, and what do you say for the others?",
-                              "keep one entry per place and give each its own wording"))
     for entry in data["terms"]:
         if entry["status"] != "drafted":
             continue
         label = f"{entry['term']} / {entry['when']}"
-        if len(entry["fields"]) > 1:
-            questions.append((2, "which-wins", f"{label} lists {', '.join(entry['fields'])}. Which one wins?",
-                              f"{entry['fields'][0]} first"))
+        if entry["applies"] == "all":
+            questions.append((2, "same-everywhere", f"'{entry['term']}' appears on {', '.join(entry['fields'])}. "
+                              f"Does it mean the same on all of them?",
+                              "yes, applies to all; confirm it"))
+        elif len(entry["fields"]) > 1:
+            questions.append((2, "which-wins", f"{label} lists {', '.join(entry['fields'])}. Which one wins, "
+                              f"or does it apply to all of them?", f"{entry['fields'][0]} first"))
         else:
             questions.append((1, "confirm", f"Does {label} mean: {entry['means']}? "
                               f"Which look-alike fields is it not?", "confirm as written"))
@@ -350,6 +383,8 @@ def run_add(arguments):
     parser.add_argument("--field", action="append", default=[])
     parser.add_argument("--not", dest="near_misses", action="append", default=[])
     parser.add_argument("--alias", action="append", default=[])
+    parser.add_argument("--all", dest="applies_to_all", action="store_true",
+                        help="the term means the same on every listed field; none of them wins")
     parser.add_argument("--confirmed", action="store_true")
     parsed = parser.parse_args(arguments)
     data = load()
@@ -369,7 +404,7 @@ def run_add(arguments):
         data["terms"].append(entry)
     entry.update({"means": parsed.means, "fields": fields, "not": parsed.near_misses,
                   "aliases": parsed.alias, "status": "confirmed" if parsed.confirmed else "drafted",
-                  "origin": "user", "updated": datetime.date.today().isoformat()})
+                  "origin": "user", "applies": "all" if parsed.applies_to_all else "one", "updated": datetime.date.today().isoformat()})
     save(data)
     print(f"ok {parsed.term} / {parsed.when} ({entry['status']})")
 
@@ -405,7 +440,7 @@ def term_matches(entry, phrase):
 def describe(entry):
     return (f"{entry['term']} | when: {entry['when']} | {entry['status']}\n"
             f"  means: {entry['means']}\n"
-            f"  fields (first wins): {', '.join(entry['fields']) or 'none'}"
+            f"  {fields_line(entry).lower()}"
             + (f"\n  not: {', '.join(entry['not'])}" if entry["not"] else ""))
 
 
@@ -422,8 +457,9 @@ def run_lookup(arguments):
         sys.exit(1)
     for entry in matches:
         print(describe(entry))
-    if len({entry["when"] for entry in matches}) > 1:
-        print("several situations match: pick by `when`, ask the user if it is not clear")
+    different_meanings = [entry for entry in matches if entry["applies"] == "one"]
+    if len({entry["when"] for entry in different_meanings}) > 1:
+        print("several situations match: use the one the request names; ask only if it names none")
     if any(entry["status"] == "drafted" for entry in matches):
         print("drafted, not confirmed: say so and ask the user to confirm before writing data")
 
@@ -483,7 +519,7 @@ def run_check(arguments):
     print(f"ok {len(data['terms'])} terms, {drafted} drafted")
 
 
-COMMANDS = {"draft": run_draft, "add": run_add, "confirm": run_confirm, "ignore": run_ignore,
+COMMANDS = {"draft": run_draft, "add": run_add, "confirm": run_confirm, "ignore": run_ignore, "split": run_split,
             "retarget": run_retarget, "questions": run_questions, "report": run_report, "lookup": run_lookup,
             "uses": run_uses, "list": run_list, "check": run_check}
 
@@ -491,7 +527,7 @@ COMMANDS = {"draft": run_draft, "add": run_add, "confirm": run_confirm, "ignore"
 def main():
     arguments = sys.argv[1:]
     if not arguments or arguments[0] not in COMMANDS:
-        print("usage: ontology.py draft | add <term> --means --when --field... | confirm|ignore <term> --when | retarget <old> <new> | questions | report | "
+        print("usage: ontology.py draft | add <term> --means --when --field... | confirm|ignore <term> --when | split <term> | retarget <old> <new> | questions | report | "
               'lookup "<phrase>" | uses <field> | list | check')
         sys.exit(2)
     COMMANDS[arguments[0]](arguments[1:])

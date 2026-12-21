@@ -91,16 +91,46 @@ class TestAutoOntology(OntologyCase):
                                     "CREATE TABLE invoices (id int, total numeric);\n")
         self.run_tool("draft")
         guessed = {(entry["term"], entry["when"]) for entry in self.data()["terms"]}
-        self.assertEqual(guessed, {("total", "on orders"), ("total", "on invoices")})
+        self.assertEqual(guessed, {("total", "on every object that has it")})
 
-    def test_questions_put_ambiguous_terms_first_and_stop_when_all_confirmed(self):
+    def test_one_column_on_two_objects_is_one_shared_term_and_one_question(self):
+        self.write("force-app/objects/Product_Item__c/fields/Price_Book_Year__c.field-meta.xml",
+                   SALESFORCE_FIELD.replace("Gross_Profit__c", "Price_Book_Year__c").replace("Gross Profit", "Price Book Year"))
+        self.write("force-app/objects/Quote_Line_Item__c/fields/Price_Book_Year__c.field-meta.xml",
+                   SALESFORCE_FIELD.replace("Gross_Profit__c", "Price_Book_Year__c").replace("Gross Profit", "Price Book Year"))
+        self.run_tool("draft")
+        terms = self.data()["terms"]
+        self.assertEqual(len(terms), 1)
+        self.assertEqual((terms[0]["applies"], len(terms[0]["fields"])), ("all", 2))
+        questions = self.run_tool("questions").stdout
+        self.assertIn("[same-everywhere] 'Price Book Year' appears on", questions)
+        self.assertEqual(questions.count("[same-everywhere]"), 1)
+        self.run_tool("confirm", "Price Book Year", "--when", "on every object that has it")
+        self.assertIn("nothing left to ask", self.run_tool("questions").stdout)
+
+    def test_lookup_of_a_shared_term_applies_to_all_and_never_says_pick_one(self):
+        self.run_tool("add", "price book year", "--means", "the year", "--when", "on any object", "--all",
+                      "--field", "Product_Item__c.Year", "--field", "Quote_Line_Item__c.Year", "--confirmed")
+        output = self.run_tool("lookup", "set the price book year").stdout
+        self.assertIn("applies to all of: product_item__c.year, quote_line_item__c.year", output.lower())
+        self.assertNotIn("several situations", output)
+        self.assertNotIn("drafted", output)
+
+    def test_split_turns_a_shared_term_into_one_entry_per_object(self):
+        self.run_tool("add", "price book year", "--means", "the year", "--when", "on any object", "--all",
+                      "--field", "Product.Year", "--field", "QuoteLine.Year")
+        self.run_tool("split", "price book year")
+        terms = self.data()["terms"]
+        self.assertEqual(sorted(entry["when"] for entry in terms), ["on Product", "on QuoteLine"])
+        self.assertEqual({entry["applies"] for entry in terms}, {"one"})
+
+    def test_redraft_regroups_untouched_guesses_but_keeps_confirmed_terms(self):
         self.write("db/schema.sql", "CREATE TABLE orders (total numeric);\nCREATE TABLE invoices (total numeric);\n")
         self.run_tool("draft")
-        first = self.run_tool("questions").stdout.splitlines()[0]
-        self.assertIn("[ambiguous] 'total' fits 2 places", first)
-        for place in ("orders", "invoices"):
-            self.run_tool("confirm", "total", "--when", f"on {place}")
-        self.assertIn("nothing left to ask", self.run_tool("questions").stdout)
+        self.run_tool("confirm", "total", "--when", "on every object that has it")
+        self.run_tool("draft")
+        terms = self.data()["terms"]
+        self.assertEqual((len(terms), terms[0]["status"]), (1, "confirmed"))
 
     def test_ignored_guess_is_not_guessed_again(self):
         self.write("db/schema.sql", "CREATE TABLE orders (cost numeric);\n")
@@ -179,10 +209,10 @@ class TestLookup(OntologyCase):
         self.add_gross_profit("on a quote line", "a.b", "--alias", "GP")
         self.assertEqual(self.run_tool("lookup", "fix the GP").returncode, 0)
 
-    def test_several_situations_say_to_pick_by_when(self):
+    def test_several_different_situations_say_to_use_the_one_the_request_names(self):
         self.add_gross_profit("on a quote line", "a.b")
         self.add_gross_profit("on the opportunity", "c.d")
-        self.assertIn("pick by `when`", self.run_tool("lookup", "gross profit").stdout)
+        self.assertIn("use the one the request names", self.run_tool("lookup", "gross profit").stdout)
 
     def test_unknown_phrase_exits_one_and_tells_the_agent_to_ask(self):
         result = self.run_tool("lookup", "net revenue")

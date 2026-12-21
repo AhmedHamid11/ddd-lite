@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-21 — ddd 2.18.0: terms can apply to several objects
+
+A term no longer has to mean one thing in one place. A column that exists on
+several objects (a price book year on both the product and the quote line) is
+now drafted as one shared term that applies to all of them, and asked about
+once: "does it mean the same on all of them?". `ontology.py add --all` saves a
+shared term, lookups of it never ask which one, and `split` turns it into one
+entry per object if the meaning differs. Untouched guesses are regrouped on the
+next `draft`; confirmed terms are kept.
+
 ## 2026-12-21 — ddd 2.17.0: PNG mode and the Claude Code port
 
 Claude Code is now a first-class home for the harness. The plugin carries a
