@@ -23,6 +23,13 @@ class TestRender(unittest.TestCase):
         self.assertIn("| export | high | update it |", text)
         self.assertIn("- billing", text)
 
+    def test_nested_values_never_print_as_python(self):
+        text = render.render({"mode": "ontology", "status": "questioning",
+                              "questions": [{"term": "x", "options": ["yes", "no"], "meta": {"a": 1}}]})
+        self.assertNotIn("{'", text)
+        self.assertNotIn("['", text)
+        self.assertIn("Options: yes, no", text)
+
     def test_empty_list_says_none_and_bool_says_yes_or_no(self):
         text = render.render({"mode": "verify", "status": "passed", "doctor": True, "bugs": []})
         self.assertIn("**Doctor:** yes", text)

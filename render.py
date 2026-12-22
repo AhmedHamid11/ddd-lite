@@ -24,6 +24,10 @@ def label(key):
 def cell(value):
     if isinstance(value, bool):
         return "yes" if value else "no"
+    if isinstance(value, list):
+        return ", ".join(cell(item) for item in value) if value else "none"
+    if isinstance(value, dict):
+        return "; ".join(f"{label(key)}: {cell(item)}" for key, item in value.items())
     return str(value).replace("|", "\\|").replace("\n", " ")
 
 
