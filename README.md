@@ -45,6 +45,7 @@ check with `claude -p`.
 | `/ddd:x` | turn a finished fix into an X-style post page that shows before vs after |
 | `/ddd:ontology` | build or refresh this project's term map: what each phrase means, when it is asked, and which fields it points to |
 | `/ddd:philosophize` | audit a codebase with the five passes — question, delete, simplify, speed up, automate — and report the change list in one plain-text code block, with a tradeoff grid when you must choose |
+| `/ddd:flight-controller` | one session takes every ask, gives each to its own worker running the loop, lands them one at a time in the shared place, and keeps a board of where each stands |
 
 `loop` is the default for any change request; bug reports start in `diagnose`.
 
@@ -101,6 +102,13 @@ decide the work is done.
   loop's `ready` record unless that ledger shows the loop finished. The tool
   checks order and evidence; whether a decision is safe or serious is still
   judged by the agent, and its reasons are in the ledger for you to review.
+- `flight.py` is the flight controller's ledger, in
+  `<home>/flights/<date>-<name>/flight.json`: `open` (the shared place and the
+  branch that matches it), `takeoff` (one ask; it names the flights that touch
+  the same files and prints the worker's brief), `built`, `land` (it lists the
+  earlier landings to re-check), `prove` (refused until the flight's own loop is
+  verified and has a page), `wait`, `go`, `stop`, and `board`, which writes the
+  board record. `lint.py reply` rejects a board that differs from the ledger.
 - `ontology.py` keeps the project's term map in `<repo>/.ddd/ontology.json`:
   `draft` catalogs the real fields (SQL, Prisma, Django and SQLAlchemy,
   Salesforce), guesses terms, and spots renamed fields (`retarget` fixes them),
