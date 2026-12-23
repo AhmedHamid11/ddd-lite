@@ -9,6 +9,7 @@ SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 MAX_RECORD_CHARS = 4000
 
 sys.path.insert(0, SKILL_DIR)
+import flight
 import loop
 
 
@@ -192,6 +193,8 @@ def reply_errors(raw, no_paths=False):
             errors.append(f"record >{MAX_RECORD_CHARS} chars: too verbose")
         if not errors and not no_paths and (mode, reply["status"]) == ("loop", "ready"):
             errors += loop.ready_errors(reply)
+        if not errors and not no_paths and (mode, reply["status"]) == ("flight-controller", "board"):
+            errors += flight.board_errors(reply)
         return errors
     except ValueError as e:
         return [str(e)]

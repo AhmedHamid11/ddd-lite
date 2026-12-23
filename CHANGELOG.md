@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-23 — ddd 2.19.0: flight controller
+
+New `/ddd:flight-controller` mode and `flight.py`. One session takes every
+ask, gives each to its own worker running the loop, and is the only one that
+puts work into the shared place (a sandbox, staging, or a shared branch). Each
+ask is a flight: the worker builds on its own branch and opens its PR, the
+controller lands it, and the same worker then verifies it there and builds its
+proof page. `flight.py` keeps the ledger and refuses a step out of order;
+`takeoff` warns when two flights touch the same files and prints the worker's
+brief; `land` lists the earlier landings to re-check; every turn ends with a
+board built from the ledger, and lint rejects a board that differs from it.
+
 ## 2026-12-23 — ddd 2.18.3: no more double replies
 
 The stop hook compared the reply to `render.py`'s output character for

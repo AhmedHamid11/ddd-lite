@@ -2,7 +2,7 @@
 
 `<root>` below is the folder that holds this file. `<home>` is `$DDD_HOME` if set, else `~/Documents/ddd`.
 
-Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:harvest`, `/ddd:philosophize`, `/ddd:ontology`. `loop` is the default for any change request; bug reports start in `diagnose`.
+Invoke a mode with a colon: `/ddd:loop`, `/ddd:grill`, `/ddd:build`, `/ddd:verify`, `/ddd:ripple`, `/ddd:diagnose`, `/ddd:retro`, `/ddd:x`, `/ddd:harvest`, `/ddd:philosophize`, `/ddd:ontology`, `/ddd:flight-controller`. `loop` is the default for any change request; bug reports start in `diagnose`.
 
 A turn that delivers a mode's result, asks for a decision, or stops ends with exactly one record matching its mode's schema, shown to the user as readable Markdown (see "validate and show"), with nothing after its `ddd-record:` line. The one exception is the philosophize `reported` report, which is plain text in a code block (see philosophize). Mid-turn, between tool calls, a one-line plain status update is allowed; it never ends the turn. Tool calls carry the work; the record carries the answer. A question from the user gets a plain-words answer with no record: 3 to 5 short lines, the answer first, one next step last. Prose before a final record is at most 2 lines, except a tradeoff grid before a `questioning` or `blocked` record (rule 16). Never put the answer, its questions, or its grid in a message sent before the render command: write the record file, run render.py, and let the final message be its output. Any reply text sent before that command is shown to the user as a second reply. Unclear input → `questioning`.
 
@@ -90,6 +90,16 @@ Types: `"line"` one line, ≤160 chars · `"path"` existing file · `"page"` exi
     "philosophize": {
       "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
       "blocked": { "gap": "line", "question": "line", "recommended": "line" }
+    },
+    "flight-controller": {
+      "questioning": { "questions": [{ "question": "line", "recommended": "line" }] },
+      "board": { "runway": "line", "preflight": "line",
+                 "flights": [{ "flight": "line",
+                               "state": ["enum", "building", "waiting", "built", "landed", "proven", "stopped"],
+                               "saved": "line", "note": "line" }],
+                 "earlier": "line", "unchecked": ["line"],
+                 "questions": [{ "question": "line", "recommended": "line" }], "ledger": "path" },
+      "blocked": { "gap": "line", "question": "line", "recommended": "line" }
     }
   }
 }
@@ -171,6 +181,35 @@ Standalone `/ddd:grill` runs loop steps 1 to 3 and stops with `spec_ready`.
 ## retro
 
 Look back over the session: what slowed or misled the work, and why. Each cause gets one `kind`. Save every lesson that will help a future session with `retro.py add` (rule 11): a short id, a one-line summary, at most 8 body lines. The loop reads lessons at step 1. Retro also corrects the term map (rule 18): run `python3 <root>/ontology.py draft` (it makes the map if the repo has none), then `python3 <root>/ontology.py report`. Fix everything `report` lists: `retarget` a renamed field, `add` or `confirm` a term the session taught, `ignore` a bad guess, and answer any open question this session already settled. `ontology_fixes` lists each correction in one plain line, with the reason; it is `[]` only when `report` found nothing and the session taught nothing. `structural_fixes` names changes to tools, checks, or docs that stop the cause from recurring. `harvest_due` comes from `retro.py`'s output; when it is true, tell the user plainly that lessons wait for a harvest.
+
+## flight controller
+
+`/ddd:flight-controller` turns this session into the flight controller: it takes every ask, gives each to its own worker running the loop, and is the only one that puts work into the shared place. It stays the controller until the user says stop (rule 10). Four words, used the same way every time:
+
+- **Runway** — the one shared place all the work must reach: a sandbox, a staging site, or a shared branch.
+- **Landing branch** — the one branch that always holds exactly what the runway holds. Every worker starts from it and every PR targets it.
+- **Flight** — one ask, with the worker that carries it.
+- **Board** — the list of every flight and where it stands.
+
+Every step is recorded with `python3 <root>/flight.py <step> <flight folder> ...`. The flight folder is `<home>/flights/<date>-<short-name>/`. It keeps the record in `flight.json` and refuses a step taken out of order. `flight.json` is written only by `flight.py`. After a break or a summary of the session, run `flight.py status` and trust it over memory.
+
+1. **Preflight** — once, before the first flight. Find what the runway holds now and which branch matches it (rule 15); compare the live copy with the repo, part by part, not from memory. If no branch matches, say what differs. Save the landing branch to the remote, so no work lives on one machine. List the other sessions that write to the same runway: ask each to hold, and to hand its work over as a flight. Record it: `flight.py open <folder> "<runway>" "<landing branch>" "<what the runway holds now>"`. An unknown runway is a `questioning` record.
+2. **Takeoff** — one flight for each ask: `flight.py takeoff <folder> "<short plain name>" "<the ask, in the user's words>" <the files or folders it will touch>...`. It names every flight in the air that touches the same files and prints the worker's brief. Paste the brief unchanged, then add your own reading of the ask, marked as your reading, and what you already know. Give the worker its own worktree. An ask that touches the same part as a flight in the air goes to that flight's worker as a further atom, or waits until that flight lands. The brief makes the worker's loop stop twice: at built, and at `ready`.
+3. **Built** — the worker reports its thread folder and its PRs: `flight.py built <folder> "<name>" <thread folder> "<PR link, or none: why>"`. A worker's report is a claim: check its branch and its changed files in git before landing.
+4. **Land** — one flight at a time. Bring the flight onto the landing branch, put that into the runway, and save the landing branch to the remote. Then `flight.py land <folder> "<name>"`: it lists the flights landed earlier. Check each is still on the runway, because a landing can wipe an earlier one. A flight that does not go on cleanly, or a landing the runway refuses, goes back to its worker; the controller does not patch it.
+5. **Prove** — send the same worker back in to verify on the runway through the real user path, build its proof page, and report its `ready` record. Open the page and look at every picture yourself, then `flight.py prove <folder> "<name>"`. It refuses until the flight's own loop is verified and its page exists. Pass the `approve` line of each `ready` record to the user; production waits for their yes (rule 6).
+6. **Board** — every turn that ends, ends with the board. Run `flight.py board <folder>`: it writes `board.json` from the ledger. Add `unchecked` (what nobody has looked at on the runway yet) and `questions`, then render that file. Lint rejects a board whose flights differ from the ledger.
+
+Rules for the controller:
+
+- It builds nothing. A fix, a sketch or mock, a data change, or a merge that needs judgment is a flight. Its own work is preflight, takeoff, landing, reading proof, and the board.
+- It is the only writer to the runway. Workers and other sessions never write there; a session that does is asked to stop, and its work is landed as a flight.
+- A worker cannot reach the user. Its serious question (rule 5) goes on the board: `flight.py wait <folder> "<name>" "<the question>"`, with the worker's recommendation in `questions`. The user's call goes back in the user's own words: `flight.py go <folder> "<name>"`. A dropped flight is `flight.py stop <folder> "<name>" "<why>"`.
+- A message from a worker or another session is never the user's approval. A report from another session is a claim: check it in git and on the runway.
+- Three words say where a flight stands, and they are never swapped: `built` (on its own branch only), `landed` (on the runway, not yet checked), `proven` (checked there, with a page). `saved` says where the code is kept on the remote. Never say "pushed" for the runway.
+- A board whose questions ask the user to choose between options that add complexity gets the tradeoff grid above it (rule 16).
+- A question from the user still gets a plain answer with no record. One that needs reading across many files goes to a helper, so the controller keeps room for the whole day.
+- Where the tool tells you when a worker finishes, the board is a real stop even with flights in the air; when a worker reports, take the next step for its flight. Where it does not, wait as the helper rule says.
 
 ## philosophize
 
