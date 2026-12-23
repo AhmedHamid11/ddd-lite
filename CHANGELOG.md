@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — ddd 2.18.3: no more double replies
+
+The stop hook compared the reply to `render.py`'s output character for
+character, so padding in a table or a collapsed blank line blocked a reply the
+user had already seen, and the agent then sent the whole thing a second time.
+The match now compares only the words, and a real mismatch tells the agent to
+send just the render output and its `ddd-record:` line, nothing else.
+
 ## 2026-12-21 — ddd 2.18.0: terms can apply to several objects
 
 A term no longer has to mean one thing in one place. A column that exists on

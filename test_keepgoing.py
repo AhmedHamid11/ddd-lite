@@ -103,6 +103,17 @@ class TestStop(KeepGoingCase):
             json.dump(record, record_file)
         return before + render.render(record) + "\n" + render.footer(path) + "\n"
 
+    def test_table_padding_and_spacing_are_not_a_mismatch(self):
+        self.start_loop()
+        record = {"mode": "loop", "status": "questioning",
+                  "questions": [{"question": "Push now?", "recommended": "Yes, first"}]}
+        message = self.reply_message(record)
+        padded = message.replace("| Push now? | Yes, first |", "|   Push now?   |   Yes, first   |").replace("\n\n", "\n")
+        self.assertNotEqual(message, padded)
+        self.assertIsNone(self.blocks(self.stop(last_assistant_message=padded)))
+        changed = message.replace("Yes, first", "No")
+        self.assertIn("ONLY", str(self.blocks(self.stop(last_assistant_message=changed))))
+
     BLOCKED = {"mode": "loop", "status": "blocked", "gap": "g", "question": "q?", "recommended": "r"}
 
     def test_halt_ending_in_a_valid_record_is_allowed(self):

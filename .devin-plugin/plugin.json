@@ -1,6 +1,6 @@
 {
   "name": "ddd",
-  "version": "2.18.0",
+  "version": "2.18.3",
   "description": "Grill, spec, ripple, build, verify loop with JSON-typed replies and X-style proof pages",
   "platforms": ["local"]
 }
