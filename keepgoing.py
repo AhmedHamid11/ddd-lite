@@ -43,6 +43,12 @@ def session_ledger(session_path):
     return stored.get("ledger"), stored.get("prompt_id")
 
 
+def squash(text):
+    """Text with table padding, separator rows, markup and spacing removed, so only the words are compared."""
+    lines = [line for line in (text or "").splitlines() if re.search(r"[^\s|:\-+─│┌┐└┘├┤┬┴┼]", line)]
+    return re.sub(r"[\s|*`]+", " ", " ".join(lines)).strip()
+
+
 def last_record(message):
     for path in reversed(re.findall(rf"^{re.escape(render.FOOTER_PREFIX)}(.+?)\s*$", message or "", re.MULTILINE)):
         try:
@@ -66,8 +72,10 @@ def record_lint_errors(message):
     errors = []
     if not (message or "").rstrip().endswith(render.footer(path)):
         errors.append("nothing may come after the ddd-record line")
-    if render.render(reply) not in message:
-        errors.append("the reply does not match its record: paste render.py's output unchanged")
+    if squash(render.render(reply)) not in squash(message):
+        errors.append("the reply does not match its record: paste render.py's output unchanged. "
+                      "The user already saw your last reply, so send ONLY the render.py output and its "
+                      "ddd-record line, with no other text")
     if reply.get("status") != "questioning":
         errors += lint.reply_errors(json.dumps(reply), no_paths=False)
     return errors
