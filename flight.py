@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loop
+import x
 
 LEDGER_NAME = "flight.json"
 BOARD_NAME = "board.json"
@@ -22,6 +23,8 @@ LINE_LIMIT = 160
 IN_THE_AIR = ("building", "built")
 ON_THE_RUNWAY = ("landed", "proven")
 FINISHED = ("proven", "stopped")
+WORKER_MODEL = ("worker model: lower than your own. Opus by default, Haiku for a small mechanical ask. "
+                "Never your own model.")
 
 
 class FlightError(Exception):
@@ -63,6 +66,15 @@ def one_line(text, what):
         raise FlightError(f"{what} is empty: say it in one line")
     if "\n" in cleaned or len(cleaned) > LINE_LIMIT:
         raise FlightError(f"{what} must be one line of at most {LINE_LIMIT} characters")
+    return cleaned
+
+
+def plain_line(text, what):
+    """One line that also passes the plain-language check the proof page uses."""
+    cleaned = one_line(text, what)
+    problems = x.plain_language_problems_in([(what, cleaned)])
+    if problems:
+        raise FlightError("say it more plainly:\n  " + "\n  ".join(problems))
     return cleaned
 
 
@@ -151,6 +163,7 @@ def takeoff(folder, name, ask, *touches):
     warnings = [f"shares {', '.join(shared)} with '{flight['name']}' ({flight['state']}): "
                 "give both to one worker as stacked atoms, or land that one first"
                 for flight, shared in neighbours]
+    warnings.append(WORKER_MODEL)
     return "\n".join([f"'{flight_name}' is in the air"] + warnings + ["", brief(ledger, flight_name, ask.strip(), neighbours)])
 
 
@@ -159,7 +172,7 @@ def wait(folder, name, reason):
     flight = flight_named(ledger, name)
     if flight["state"] in FINISHED:
         raise FlightError(f"'{flight['name']}' is {flight['state']}: it has nothing to wait for")
-    flight["waits"] = one_line(reason, "what it waits for")
+    flight["waits"] = plain_line(reason, "what it waits for")
     write_changed_ledger(folder, ledger)
     return f"'{flight['name']}' waits: put the question on the board"
 
@@ -227,7 +240,7 @@ def stop(folder, name, reason):
     if flight["state"] in FINISHED:
         raise FlightError(f"'{flight['name']}' is already {flight['state']}")
     was_on_runway = flight["state"] == "landed"
-    flight.update(state="stopped", waits="", note=one_line(reason, "why it stopped"))
+    flight.update(state="stopped", waits="", note=plain_line(reason, "why it stopped"))
     write_changed_ledger(folder, ledger)
     return (f"'{flight['name']}' is stopped; it had landed, so take it back off the runway" if was_on_runway
             else f"'{flight['name']}' is stopped")
@@ -296,7 +309,16 @@ def board_errors(reply):
         errors.append("the board's flights differ from the ledger: start from the board.json that flight.py board wrote")
     if reply["earlier"] != written["earlier"]:
         errors.append("the board's earlier line differs from the ledger: keep the one flight.py board wrote")
-    return errors
+    return errors + x.plain_language_problems_in(board_words(reply))
+
+
+def board_words(reply):
+    """Every line on the board the controller wrote itself, with where it sits."""
+    words = [(f"unchecked[{index}]", line) for index, line in enumerate(reply["unchecked"])]
+    for index, item in enumerate(reply["questions"]):
+        words += [(f"questions[{index}].question", item["question"]),
+                  (f"questions[{index}].recommended", item["recommended"])]
+    return words
 
 
 STEPS = {"open": (open_runway, 4, 4), "takeoff": (takeoff, 3, None), "wait": (wait, 3, 3), "go": (go, 2, 2),
