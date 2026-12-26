@@ -99,6 +99,11 @@ def plain_language_problems_in_spec(spec):
     for index, ripple in enumerate(spec.get("ripples") or []):
         if isinstance(ripple, dict):
             texts += [(f"ripples[{index}].what", ripple.get("what", "")), (f"ripples[{index}].fix", ripple.get("fix", ""))]
+    return plain_language_problems_in(texts)
+
+
+def plain_language_problems_in(texts):
+    """Problems in (where, text) pairs, with the repo's own extra words from .ddd-config.json."""
     config = repo_config()
     extra_plain = config.get("plain_words") if isinstance(config.get("plain_words"), dict) else None
     extra_acronyms = config.get("jargon_acronyms") if isinstance(config.get("jargon_acronyms"), list) else None

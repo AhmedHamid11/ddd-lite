@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-25 — ddd 2.20.0: a board that fits one screen, workers on a lower model
+
+The flight controller's board now prints as one fixed panel, like a departures
+board: at most 20 lines and 100 columns. Flights that wait on someone come
+first, long cells are cut with `…`, PR links shrink to `PR #41`, flights that do
+not fit are counted in one line, and a question to you is never cut: questions print as their own numbered
+table, each beside its recommendation, so you can answer by number, with a light line and a gap between them.
+The board is held to the same plain words as the proof page: a question, a
+recommendation, an unchecked line, or a wait or stop reason with a sentence over
+20 words or a jargon word is rejected, and the plain word is named. The
+preflight and ledger lines are no longer printed; they stay in `board.json` and
+`flight.py status`.
+
+The flight controller runs on the model you pick for the session, and its
+workers no longer inherit it. Each worker starts on a lower model: Opus by
+default, Haiku for a small mechanical ask, and never the controller's own.
+`flight.py takeoff` prints that reminder above the worker's brief. A flight
+that proves too hard for Haiku goes to Opus.
+
 ## 2026-12-23 — ddd 2.19.0: flight controller
 
 New `/ddd:flight-controller` mode and `flight.py`. One session takes every
