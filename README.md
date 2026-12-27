@@ -105,10 +105,13 @@ decide the work is done.
 - `flight.py` is the flight controller's ledger, in
   `<home>/flights/<date>-<name>/flight.json`: `open` (the shared place and the
   branch that matches it), `takeoff` (one ask; it names the flights that touch
-  the same files and prints the worker's brief), `built`, `land` (it lists the
+  the same files, prints the worker's brief, and reminds the controller to
+  start the worker on a lower model than its own), `built`, `land` (it lists the
   earlier landings to re-check), `prove` (refused until the flight's own loop is
   verified and has a page), `wait`, `go`, `stop`, and `board`, which writes the
   board record. `lint.py reply` rejects a board that differs from the ledger.
+  `render.py` prints the board as one fixed panel, at most 20 lines tall, so
+  it never needs scrolling.
 - `ontology.py` keeps the project's term map in `<repo>/.ddd/ontology.json`:
   `draft` catalogs the real fields (SQL, Prisma, Django and SQLAlchemy,
   Salesforce), guesses terms, and spots renamed fields (`retarget` fixes them),

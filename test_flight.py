@@ -169,6 +169,13 @@ class TestTakeoff(FlightCase):
         self.assertIn("no other flight in the air names your files", result.stdout)
         self.assertIn("Do not verify yet", result.stdout)
 
+    def test_takeoff_tells_the_controller_to_start_the_worker_on_a_lower_model(self):
+        self.open_runway()
+        result = self.flight("takeoff", "quick price off", "Default quick price to off", "lwc/wizard")
+        before_the_brief = result.stdout.split("Brief for")[0]
+        self.assertIn("worker model: lower than your own", before_the_brief)
+        self.assertIn("Never your own model", before_the_brief)
+
     def test_takeoff_warns_about_a_flight_in_the_air_on_the_same_files(self):
         self.open_runway()
         self.flight("takeoff", "roof type first", "move roof type", "lwc/wizard/wizard.html", "lwc/engine")
@@ -234,6 +241,27 @@ class TestBoard(FlightCase):
         self.flight("land", "stepper")
         errors = lint.reply_errors(json.dumps(record))
         self.assertTrue(any("run flight.py board again" in error for error in errors), errors)
+
+    def test_a_board_question_in_hard_words_fails_lint(self):
+        self.open_runway()
+        self.fly_to_built("stepper")
+        record = self.board_record()
+        record["questions"] = [{"question": "Deploy the endpoint now?", "recommended": "Yes"}]
+        record["unchecked"] = ["nobody has looked at " + "the very long list of " * 5 + "things yet"]
+        errors = lint.reply_errors(json.dumps(record))
+        self.assertTrue(any('say "release" instead of "deploy"' in error for error in errors), errors)
+        self.assertTrue(any("unchecked[0]" in error and "max 20" in error for error in errors), errors)
+        record["questions"] = [{"question": "Release it now?", "recommended": "Yes. I back up your data first."}]
+        record["unchecked"] = ["nobody has opened the stepper on the sandbox yet"]
+        self.assertEqual(lint.reply_errors(json.dumps(record)), [])
+
+    def test_a_wait_reason_in_hard_words_is_refused(self):
+        self.open_runway()
+        self.flight("takeoff", "direct links", "copy links on each section")
+        refused = self.flight("wait", "direct links", "which payload to send")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn('say "data sent" instead of "payload"', refused.stdout)
+        self.assertEqual(self.flight("wait", "direct links", "which link style to use").returncode, 0)
 
     def test_a_finished_flight_shows_once_then_becomes_a_count(self):
         self.open_runway()
