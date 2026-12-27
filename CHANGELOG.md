@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-27 — ddd 2.20.1: an answer is not buried under the board
+
+In flight controller mode, a direct question now gets the answer as the whole
+reply, with no board above or below it. The board comes back when a flight next
+reports, lands, or needs your call, or when you say "board".
+
 ## 2026-12-25 — ddd 2.20.0: a board that fits one screen, workers on a lower model
 
 The flight controller's board now prints as one fixed panel, like a departures
