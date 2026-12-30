@@ -452,7 +452,7 @@ def run_lookup(arguments):
     matches = [entry for entry in data["terms"] if term_matches(entry, arguments[0])]
     if not matches:
         guesses = closest_fields(data, arguments[0].replace(" ", "_"))
-        print(f"no term for: {arguments[0]}; ask the user, then `ontology.py add`. "
+        print(f"no term for: {arguments[0]}; draft it with `ontology.py add` from the closest field and list the guess under Decisions; ask the user only before a production write. "
               f"closest fields: {', '.join(guesses) or 'none'}")
         sys.exit(1)
     for entry in matches:
@@ -461,7 +461,7 @@ def run_lookup(arguments):
     if len({entry["when"] for entry in different_meanings}) > 1:
         print("several situations match: use the one the request names; ask only if it names none")
     if any(entry["status"] == "drafted" for entry in matches):
-        print("drafted, not confirmed: say so and ask the user to confirm before writing data")
+        print("drafted, not confirmed: say so under Decisions; ask the user to confirm only before writing production data")
 
 
 def run_uses(arguments):

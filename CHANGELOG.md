@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-30 — ddd 2.21.0: fewer questions
+
+The loop now asks you far less. It stops for only four kinds of decision: one
+that cannot be undone, a write to production data, something sent to people
+outside, and a choice about what the business does that nothing on hand
+settles. Everything else it decides, builds, and shows on the page under
+"Decisions made for you". Nothing is live before `ready`, so you can still
+overrule any of it there.
+
+- It never asks "should I fix it?" or "should I build this first?". A bug
+  report runs the diagnosis and goes straight on to the fix, unless you called
+  `/ddd:diagnose` by name.
+- A ripple hit with no clear simple fix no longer stops the loop: it takes the
+  fix that is easiest to undo and marks the hit high.
+- An unclear request gets the most likely reading, said in one line, not a
+  question.
+- A business phrase it does not know is guessed from the closest field and
+  listed as a guess. It asks only before a production write rests on it.
+- It picks the default browser itself and writes it to `.ddd-config.json`.
+- `loop.py question` now takes the kind of serious decision first and refuses
+  anything else, so a permission question cannot block the loop.
+
+Production deploy still waits for your yes on `ready`.
+
 ## 2026-12-27 — ddd 2.20.1: an answer is not buried under the board
 
 In flight controller mode, a direct question now gets the answer as the whole

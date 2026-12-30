@@ -47,7 +47,8 @@ check with `claude -p`.
 | `/ddd:philosophize` | audit a codebase with the five passes — question, delete, simplify, speed up, automate — and report the change list in one plain-text code block, with a tradeoff grid when you must choose |
 | `/ddd:flight-controller` | one session takes every ask, gives each to its own worker running the loop, lands them one at a time in the shared place, and keeps a board of where each stands |
 
-`loop` is the default for any change request; bug reports start in `diagnose`.
+`loop` is the default for any change request; bug reports start in `diagnose`
+and, unless you called `/ddd:diagnose` by name, go straight on to the fix.
 
 ## The loop
 
@@ -62,10 +63,12 @@ Then it builds, verifies once, and sends one `ready` record with a page that
 shows pictures of the thing working, a graph of what changed, and each ripple
 marked high or low impact.
 
-The loop stops only for a serious decision and `ready`. A
-serious decision replaces how a process works, cannot be undone, or is a ripple
-hit with no clear simple fix. Adding a check or a small step is decided for you
-and shown on the page. The loop never runs retro; you run `/ddd:retro` when you
+The loop stops only for a serious decision and `ready`. A serious decision is
+one of four kinds: it cannot be undone, it writes data to production, it sends
+something to people outside, or it is a choice about what the business does
+that nothing on hand settles. Everything else is decided for you and shown on
+the page under "Decisions made for you"; nothing is live before `ready`, so you
+can overrule any of it there. It never asks "should I fix it?". The loop never runs retro; you run `/ddd:retro` when you
 decide the work is done.
 
 ## How it runs
@@ -94,7 +97,8 @@ decide the work is done.
   domain prefix.
 - `loop.py` enforces the order of the loop. Each step is recorded in
   `<thread folder>/loop.json`: `start` (the lessons read, or none apply),
-  `question` (a serious one for the user), `decide` (the user's call),
+  `question` (a serious one for the user, with its kind; any other kind is
+  refused), `decide` (the user's call),
   `ripple`, `build`, `verify`. A step out of order is
   refused: no ripple while a serious question has no call, no build until a ripple of
   the current spec, no verify before build, no pass after a

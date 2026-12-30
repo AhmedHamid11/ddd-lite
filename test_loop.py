@@ -103,7 +103,7 @@ class TestGrill(LoopCase):
 
     def test_a_serious_question_blocks_the_spec_until_the_user_decides(self):
         self.passes("start", "none apply")
-        self.passes("question", "Drop the approval step?", "Keep it.")
+        self.passes("question", "business-rule", "Drop the approval step?", "Keep it.")
         self.write_spec()
         self.refuses("question 1 has no call from the user", "ripple")
         self.passes("decide", "1", "Keep the approval step.")
@@ -111,12 +111,18 @@ class TestGrill(LoopCase):
 
     def test_question_needs_its_text_and_a_recommendation(self):
         self.passes("start", "none apply")
-        self.refuses("a question needs", "question", " ", "Keep it.")
+        self.refuses("a question needs", "question", "business-rule", " ", "Keep it.")
+
+    def test_a_question_that_is_not_a_serious_kind_is_refused_and_does_not_block(self):
+        self.passes("start", "none apply")
+        self.refuses("is not a stop: take your recommendation", "question", "permission", "Should I fix it?", "Yes.")
+        self.write_spec()
+        self.passes("ripple")
 
     def test_decide_refuses_an_unknown_or_settled_question(self):
         self.passes("start", "none apply")
         self.refuses("no question 1", "decide", "1", "Fine.")
-        self.passes("question", "Count copies?", "No.")
+        self.passes("question", "business-rule", "Count copies?", "No.")
         self.passes("decide", "1", "No.")
         self.refuses("already settled", "decide", "1", "Fine.")
 
@@ -198,11 +204,11 @@ class TestVerify(LoopCase):
 
     def test_question_raised_late_blocks_build_and_verify(self):
         self.reach_clean_ripple()
-        self.passes("question", "Round the total?", "No, show cents.")
+        self.passes("question", "business-rule", "Round the total?", "No, show cents.")
         self.refuses("question 1 has no call from the user", "build")
         self.passes("decide", "1", "No rounding.")
         self.passes("build")
-        self.passes("question", "Change the export too?", "No.")
+        self.passes("question", "business-rule", "Change the export too?", "No.")
         self.refuses("question 2 has no call from the user", "verify", "pass")
 
     def test_no_ripple_between_build_and_verify(self):
