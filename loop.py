@@ -2,7 +2,7 @@
 """ddd loop ledger: records each loop step in <thread folder>/loop.json and refuses a step out of order.
 
 Usage: loop.py start <folder> "<lesson ids used, or none apply>"
-     | question <folder> "<question>" "<recommendation>"
+     | question <folder> cannot-undo|production|sent-outside|business-rule "<question>" "<recommendation>"
      | decide <folder> <number> "<the user's call>"
      | ripple <folder> | build <folder> | verify <folder> pass|fail|drift | status <folder>
 """
@@ -15,6 +15,10 @@ import sys
 LEDGER_NAME = "loop.json"
 SPEC_NAME = "spec.md"
 IMPACT_ORDER = {"high": 0, "low": 1}
+SERIOUS_KINDS = {"cannot-undo": "a destructive or irreversible action",
+                 "production": "writing data to production",
+                 "sent-outside": "something that reaches people outside",
+                 "business-rule": "a choice about what the business does that nothing on hand settles"}
 
 
 class LoopError(Exception):
@@ -111,13 +115,20 @@ def question_numbered(ledger, number):
     return ledger["questions"][int(number) - 1]
 
 
-def question(folder, text, recommendation):
+def question(folder, kind, text, recommendation):
     ledger = read_ledger(folder)
+    if kind not in SERIOUS_KINDS:
+        kinds = "; ".join(f"{name} ({meaning})" for name, meaning in SERIOUS_KINDS.items())
+        raise LoopError(f"'{kind}' is not a kind of serious decision. The kinds: {kinds}. "
+                        "A question that fits none is not a stop: take your recommendation, "
+                        "list it under the spec's Decisions, and carry on")
     if not text.strip() or not recommendation.strip():
         raise LoopError("a question needs its text and your recommendation")
-    ledger["questions"].append({"question": text, "recommendation": recommendation, "user_call": None})
+    ledger["questions"].append({"kind": kind, "question": text, "recommendation": recommendation,
+                                "user_call": None})
     write_ledger(folder, ledger)
-    return f"question {len(ledger['questions'])} is serious: send it to the user, then record their call with decide"
+    return (f"question {len(ledger['questions'])} is serious ({kind}): send it to the user, "
+            "then record their call with decide")
 
 
 def decide(folder, number, user_call):
@@ -244,7 +255,7 @@ def ready_errors(reply):
     return errors
 
 
-STEPS = {"start": (start, 2), "question": (question, 3), "decide": (decide, 3),
+STEPS = {"start": (start, 2), "question": (question, 4), "decide": (decide, 3),
          "ripple": (ripple, 1), "build": (build, 1), "verify": (verify, 2), "status": (status, 1)}
 
 
