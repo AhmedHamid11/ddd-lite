@@ -95,6 +95,13 @@ decide the work is done.
   ripples section;
   `lint.py diff <file>` rejects added comments and custom fields without a
   domain prefix.
+- `tower.py` (experimental) is the flight controller's dashboard. `serve` shows
+  every runway under `<home>/flights` on one page, on this machine only:
+  the board with a question count on each flight, a chat with a channel for
+  the tower and one for each flight, a status history, and the flights that
+  have landed. `listen` hands what you write there to the controller's
+  terminal; `say` and `ask` put its answers and questions on the page. Without
+  it the controller works in the terminal as before.
 - `loop.py` enforces the order of the loop. Each step is recorded in
   `<thread folder>/loop.json`: `start` (the lessons read, or none apply),
   `question` (a serious one for the user, with its kind; any other kind is

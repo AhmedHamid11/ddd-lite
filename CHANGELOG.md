@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — experimental: a dashboard for the flight controller (branch `tower-ui`)
+
+`tower.py serve` opens one dashboard for every runway: the board with a count
+of open questions on each flight, a chat with a channel for the tower and one
+for each flight, a status history, and a list of the flights that have landed.
+What you write there reaches the controller's terminal through `tower.py
+listen`, and its answers and questions come back with `say` and `ask`. It is
+off unless you ask for ui mode; the terminal board is unchanged.
+
 ## 2026-12-30 — ddd 2.21.0: fewer questions
 
 The loop now asks you far less. It stops for only four kinds of decision: one

@@ -341,6 +341,17 @@ def main():
     except FlightError as error:
         print(error)
         sys.exit(1)
+    note_for_dashboard(arguments[1])
+
+
+def note_for_dashboard(folder):
+    """In ui mode (the folder has a tower.json), add each state change to the dashboard's history as it happens."""
+    try:
+        import tower
+        if os.path.exists(os.path.join(folder, tower.STORE_NAME)):
+            tower.sync(folder)
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":

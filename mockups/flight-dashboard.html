@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DDD Tower: flight controller dashboard mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Yellowtail&display=swap" />
+<style>
+body{--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;--sans:"IBM Plex Sans",system-ui,sans-serif;
+  --tint:color-mix(in srgb,var(--accent) 10%,var(--panel));--tintline:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+body,body[data-theme=slate]{--bg:#13171c;--panel:#191e25;--sunk:#13171c;--line:#2a313b;--text:#dde3ea;--muted:#7f8a98;--accent:#5cc8ff;--ink:#05202e;--ok:#7bd6a4;--info:#a9b8cc;--mid:#c4b5f0;--off:#566070;--you:#20303f;color-scheme:dark}
+body[data-theme=paper]{--bg:#f5f4f0;--panel:#fff;--sunk:#f5f4f0;--line:#e0ded6;--text:#1a1a18;--muted:#77756d;--accent:#d9480f;--ink:#fff;--ok:#2f7d4f;--info:#2b5fad;--mid:#7048b8;--off:#a8a59c;--you:#eceae3;color-scheme:light}
+body[data-theme=vice]{--bg:#140a24;--panel:#1c0f33;--sunk:#130920;--line:#3a2360;--text:#ffe9fb;--muted:#a58bc9;--accent:#ff3fa4;--ink:#1a0420;--ok:#2ff3e0;--info:#6fb8ff;--mid:#ffb86b;--off:#6b5590;--you:#2a1a5a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 var(--mono)}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);grid-template-rows:auto minmax(0,1fr);height:100vh}
+.strip{grid-column:1/-1;display:flex;align-items:stretch;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--panel)}
+.strip>div{padding:10px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:center}
+.lbl{font-size:9px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.val{font-size:13px;letter-spacing:.05em}
+.brand .val{font-weight:700;font-size:15px;letter-spacing:.2em}
+.clock .val{font-size:16px;font-variant-numeric:tabular-nums}
+.tally{flex-direction:row!important;gap:20px;align-items:center;flex:1}
+.tally span{display:flex;flex-direction:column}
+.tally b{font-size:17px;font-weight:600}
+.themes{border-right:0!important}
+.themes .row{display:flex;gap:4px;margin-top:3px}
+.themes button{background:none;border:1px solid var(--line);padding:1px 8px;cursor:pointer;font-size:11px;color:var(--muted)}
+.themes button.on{border-color:var(--text);color:var(--text)}
+.left{overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);min-width:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.ph b{color:var(--text);font-weight:600}
+.wrap{max-height:44vh;overflow:auto;scrollbar-gutter:stable}
+table.dep{width:100%;border-collapse:collapse}
+.dep th{position:sticky;top:0;background:var(--panel);z-index:2;box-shadow:0 1px 0 var(--line);font-size:9px;letter-spacing:.18em;color:var(--muted);text-align:left;padding:8px 12px 6px;font-weight:500;text-transform:uppercase}
+.dep td{padding:8px 12px;border-top:1px solid var(--line);vertical-align:middle}
+.dep tbody tr:hover td{background:var(--sunk)}
+.dep td.nt{color:var(--muted)}
+.fn{display:inline-block;border:1px solid var(--line);padding:1px 7px;font-weight:700;letter-spacing:.06em;cursor:pointer;font-family:var(--mono);font-size:12px}
+.fn:hover{background:var(--text);color:var(--bg);border-color:var(--text)}
+.st{font-weight:600;letter-spacing:.08em;white-space:nowrap;font-size:11px;text-transform:uppercase}
+.st::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px}
+.waiting{color:var(--accent)} .building{color:var(--info)} .built{color:var(--mid)} .landed{color:var(--text)} .proven{color:var(--ok)} .stopped{color:var(--off)}
+.waiting.st::before,.blip.waiting circle{animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.time{color:var(--muted);font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.qc{display:inline-block;min-width:20px;text-align:center;background:var(--accent);color:var(--ink);font-weight:700;padding:0 6px;cursor:pointer}
+.lower{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:14px}
+.scope{padding:10px;display:flex;justify-content:center}
+.scope svg{width:100%;max-width:300px;height:auto;display:block}
+.sbg{fill:var(--sunk);stroke:var(--line)}
+.ring{fill:none;stroke:var(--line);stroke-width:1}
+.rl{fill:var(--muted);font:7px var(--mono);letter-spacing:.15em}
+.sweep{transform-origin:150px 150px;animation:spin 8s linear infinite}
+.sweep line{stroke:var(--muted)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.blip{cursor:pointer}
+.blip text{font:700 9px var(--mono);fill:currentColor}
+.blip circle{fill:currentColor}
+.log{max-height:300px;overflow-y:auto;padding:4px 12px 8px}
+.log .row{display:grid;grid-template-columns:44px 46px 1fr;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.fnm{cursor:pointer;font-weight:700}
+.fnm:hover{text-decoration:underline}
+.twr{color:var(--muted)}
+.lt{cursor:pointer;margin-right:16px;padding-bottom:2px}
+.lt.on{color:var(--text);border-bottom:1px solid var(--text)}
+.day{font-size:9px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;padding:10px 0 3px}
+.arch{display:grid;grid-template-columns:44px 46px minmax(0,1fr) auto auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.arch a{color:var(--info)}
+.radio{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{padding:8px 13px;cursor:pointer;color:var(--muted);letter-spacing:.1em;font-size:11px;white-space:nowrap;text-transform:uppercase;border-bottom:2px solid transparent}
+.tab.on{color:var(--text);border-bottom-color:var(--text)}
+.tab i{font-style:normal;background:var(--accent);color:var(--ink);font-weight:700;padding:0 5px;margin-left:6px}
+.hold{padding:9px 12px;border-bottom:1px solid var(--line)}
+.hold .t{font-size:10px;letter-spacing:.18em;color:var(--accent);text-transform:uppercase;margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--tintline);color:var(--accent);padding:2px 8px;cursor:pointer;font-size:11px}
+.chip:hover{background:var(--accent);color:var(--ink)}
+.clear{color:var(--ok);font-size:11px;letter-spacing:.08em}
+.stream{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.msg{max-width:88%;padding:8px 12px;border:1px solid var(--line);background:var(--sunk);font:14px/1.4 var(--sans)}
+.msg.you{align-self:flex-end;background:var(--you)}
+.meta{display:flex;gap:8px;align-items:center;margin-bottom:3px;font:10px var(--mono);color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.msg.ask{max-width:100%;border-color:var(--tintline);border-left:3px solid var(--accent);background:var(--tint)}
+.msg.ask .q{font-weight:600}
+.rec{margin-top:6px;padding:6px 9px;border:1px dashed var(--tintline)}
+.rec span{display:block;font:9px var(--mono);letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.kind{border:1px solid var(--tintline);color:var(--accent);padding:0 5px;font-size:9px}
+.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:none;padding:5px 12px;cursor:pointer;font:600 12px var(--sans);letter-spacing:.04em}
+.btn:hover{border-color:var(--text)}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.composer{position:relative;display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.composer input{flex:1;background:var(--sunk);border:1px solid var(--line);padding:10px 12px;outline:none;font:14px var(--sans)}
+.composer input:focus{border-color:var(--text)}
+.to{align-self:center;color:var(--accent);font-size:11px;letter-spacing:.12em;white-space:nowrap}
+.menu{position:absolute;bottom:56px;left:12px;right:12px;background:var(--panel);border:1px solid var(--line);display:none;z-index:5}
+.menu.on{display:block}
+.menu div{padding:6px 10px;cursor:pointer;display:flex;gap:10px}
+.menu div:hover{background:var(--sunk)}
+.hint{padding:0 12px 10px;font-size:10px;color:var(--muted)}
+@media (max-width:1000px){.app{grid-template-columns:1fr;height:auto}.radio{border-left:0;border-top:1px solid var(--line);height:80vh}.lower{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* vice: neon night */
+body[data-theme=vice]{background:radial-gradient(120% 60% at 50% 110%,#ff5c8a33 0%,#ff8a5c14 35%,transparent 70%),linear-gradient(#170a2b,#0d0618) fixed}
+body[data-theme=vice] .strip{border-top:3px solid;border-image:linear-gradient(90deg,#ff3fa4,#ff8a5c 35%,#7a3cff 70%,#2ff3e0) 1;background:#1c0f33cc}
+body[data-theme=vice] .brand .val{font-size:0;letter-spacing:0}
+body[data-theme=vice] .brand .val::after{content:"Ddd Tower";font:26px/1 "Yellowtail",cursive;color:#ff3fa4;text-shadow:2px 2px 0 #2ff3e0,0 0 18px #ff3fa4aa}
+body[data-theme=vice] .clock .val{color:var(--ok);text-shadow:0 0 12px #2ff3e088}
+body[data-theme=vice] .panel,body[data-theme=vice] .radio{background:#1c0f33e6}
+body[data-theme=vice] .fn{border-color:#2ff3e066;color:var(--ok)}
+body[data-theme=vice] .fn:hover{background:var(--ok);color:var(--ink);border-color:var(--ok);box-shadow:0 0 14px #2ff3e088}
+body[data-theme=vice] .qc,body[data-theme=vice] .tab i,body[data-theme=vice] .btn.go{box-shadow:0 0 14px #ff3fa499}
+body[data-theme=vice] .st::before{box-shadow:0 0 8px currentColor}
+body[data-theme=vice] .tab.on{color:var(--ok);border-bottom-color:var(--ok)}
+body[data-theme=vice] .msg.ask{box-shadow:0 0 24px #ff3fa422}
+body[data-theme=vice] .msg.you{border-color:#7a3cff}
+body[data-theme=vice] .sweep line{stroke:var(--accent)}
+body[data-theme=vice] .ring{stroke:#4a2b7a}
+body[data-theme=vice] .composer input:focus{border-color:var(--ok);box-shadow:0 0 12px #2ff3e055}
+</style>
+</head>
+<body class="dark" data-theme="slate">
+<div class="app">
+  <div class="strip">
+    <div class="brand"><span class="lbl">Flight control</span><span class="val">DDD TOWER</span></div>
+    <div class="clock"><span class="lbl">Local</span><span class="val" id="clock">--:--:--</span></div>
+    <div><span class="lbl">Runway</span><span class="val">SOLAR SANDBOX</span></div>
+    <div><span class="lbl">Landing branch</span><span class="val">landing/dec-31</span></div>
+    <div class="tally" id="tally"></div>
+    <div class="themes"><span class="lbl">Colour scheme</span><div class="row" id="themes"></div></div>
+  </div>
+
+  <div class="left">
+    <div class="panel">
+      <div class="ph"><span>Flights <b id="fcount"></b></span><span>Click a flight number to open its channel · Qs = questions waiting on you</span></div>
+      <div class="wrap"><table class="dep"><thead><tr><th>Flight</th><th>Qs</th><th>Ask</th><th>State</th><th>Saved</th><th>Remarks</th><th>Time</th></tr></thead><tbody id="board"></tbody></table></div>
+    </div>
+    <div class="lower">
+      <div class="panel"><div class="ph"><span>Scope</span><span>closer = nearer proven</span></div><div class="scope" id="scope"></div></div>
+      <div class="panel"><div class="ph"><span id="lt"></span><span id="ltnote"></span></div><div class="log" id="log"></div></div>
+    </div>
+  </div>
+
+  <div class="radio">
+    <div class="ph"><span>Radio</span><span>a channel per flight, plus the tower</span></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="hold" id="hold"></div>
+    <div class="stream" id="stream"></div>
+    <div class="composer"><div class="menu" id="menu"></div><span class="to" id="to"></span><input id="in" placeholder="> type your message" /><button class="btn go" id="send">SEND</button></div>
+    <div class="hint">TOWER holds your one-off questions and their answers. Each flight has its own channel for its questions and your notes. ALL shows everything in time order.</div>
+  </div>
+</div>
+
+<script>
+const flights=[
+ {n:"F21",name:"VIC rebate missing from Xero invoices",state:"waiting",saved:"none yet",note:"Cause found. Waits on your yes for one sync press.",at:"10:52"},
+ {n:"F22",name:"Update the tickets and ask for testing",state:"waiting",saved:"none yet",note:"Jotform refused the first write. No ticket changed.",at:"10:23"},
+ {n:"F24",name:"Discount year on sold jobs",state:"waiting",saved:"branch only",note:"Spec drafted. One business rule to settle.",at:"11:01"},
+ {n:"F23",name:"Chargers from the chosen book only",state:"building",saved:"branch only",note:"Worker is verifying, 14 min in.",at:"10:58"},
+ {n:"F25",name:"Pole count kept on reopen",state:"built",saved:"PR #245",note:"Next to land.",at:"10:47"},
+ {n:"F20",name:"EV chargers listed once",state:"landed",saved:"PR #242",note:"On the sandbox, not yet checked there.",at:"10:31"},
+ {n:"F19",name:"Screen counts a typed-in extra in cost",state:"proven",saved:"PR #240",note:"Checked on the sandbox. Page ready.",at:"09:48"},
+ {n:"F18",name:"Studio lists each inverter twice",state:"proven",saved:"PR #241",note:"Checked on the sandbox. Page ready.",at:"09:20"},
+ {n:"F17",name:"Only 2027 pricing in use",state:"stopped",saved:"none",note:"You said not to worry about this yet.",at:"08:55"},
+ {n:"F26",name:"Inspection videos reach Salesforce",state:"building",saved:"branch only",note:"Worker is writing the spec.",at:"11:04"},
+ {n:"F27",name:"Stray characters on contract page 2",state:"building",saved:"branch only",note:"Worker is reproducing it on a copy.",at:"11:03"},
+ {n:"F28",name:"Commission tests match the reversal rule",state:"built",saved:"PR #246",note:"Second in line to land.",at:"10:55"},
+ {n:"F16",name:"Scope of reversals on deal cards",state:"stopped",saved:"none",note:"Check done: display only. No paid amount is wrong.",at:"08:50"},
+ {n:"F13",name:"Solax 10K largest array size",state:"stopped",saved:"none",note:"Check done: the limit is 14 kW.",at:"08:42"},
+ {n:"F11",name:"Assign the sale event to Phil",state:"stopped",saved:"none",note:"Check done: the event is already assigned.",at:"08:41"}
+];
+let chat=[
+ {who:"you",t:"09:02",text:"What is on the sandbox right now?"},
+ {who:"ddd",t:"09:02",text:"Main plus F18 and F19, both checked there. Nothing else has landed today."},
+ {who:"you",t:"10:12",f:"F23",text:"Chargers should also be hidden in the solar-only path, not only battery quotes."},
+ {who:"ddd",t:"10:13",f:"F23",text:"Passed to the F23 worker as one more small change. It will show in the same proof page."},
+ {who:"ask",t:"10:23",f:"F22",kind:"sent-outside",q:"Jotform refused my write. Should I get edit access, or will someone paste the six notes?",rec:"Give me edit access. I paste each note and show you a picture of every ticket."},
+ {who:"you",t:"10:40",text:"Did the failing commission test ever get sorted?"},
+ {who:"ddd",t:"10:40",text:"Yes. The test was out of date, not the app. It now matches the reversal rule and passes on production."},
+ {who:"ask",t:"10:52",f:"F21",kind:"production",q:"Press sync once so the rebate reaches the 14 Xero invoices?",rec:"Yes. One press. It writes to production; a wrong invoice can be voided."},
+ {who:"ask",t:"11:01",f:"F24",kind:"business-rule",q:"When a rep changes the discount year on a sold job, who carries the difference?",rec:"The customer's price holds. Profit and commission move."},
+ {who:"ask",t:"11:02",f:"F24",kind:"business-rule",q:"May a rep change the year on a job that is already signed?",rec:"Yes, with a warning that the job sold on another year."}
+];
+const archive=[
+ {day:"Today, 31 Dec",rows:[{f:"F20",name:"EV chargers listed once",landed:"10:31",proven:"",pr:"PR #242"},{f:"F19",name:"Screen counts a typed-in extra in cost",landed:"09:31",proven:"09:48",pr:"PR #240"},{f:"F18",name:"Studio lists each inverter twice",landed:"09:05",proven:"09:20",pr:"PR #241"}]},
+ {day:"30 Dec",rows:[{f:"F15",name:"Array limits by inverter type",landed:"16:12",proven:"16:40",pr:"PR #238"},{f:"F14",name:"Extras recognised by their own names",landed:"14:03",proven:"14:31",pr:"PR #235"},{f:"F12",name:"Switchboard dollars carry over",landed:"11:20",proven:"11:44",pr:"PR #234"}]},
+ {day:"29 Dec",rows:[{f:"F09",name:"Inverter box shows the priced model",landed:"15:48",proven:"16:05",pr:"PR #233"},{f:"F07",name:"Extras differ from OpenSolar",landed:"13:10",proven:"13:52",pr:"PR #231"},{f:"F03",name:"Solax variants in Variation Studio",landed:"10:02",proven:"10:30",pr:"PR #230"}]}
+];
+let chan="all", logTab="log";
+const qn=f=>chat.filter(m=>m.who==="ask"&&m.f===f).length;
+let hist=[
+ {t:"11:01",f:"F24",text:"waiting: one business rule to settle"},
+ {t:"10:58",f:"F23",text:"worker started verify on its own branch"},
+ {t:"10:52",f:"F21",text:"waiting: cause found, needs a production yes"},
+ {t:"10:47",f:"F25",text:"built: PR #245 open"},
+ {t:"10:31",f:"F20",text:"landed on the sandbox; F18 and F19 still there"},
+ {t:"10:23",f:"F22",text:"waiting: Jotform refused the write"},
+ {t:"10:13",f:"F23",text:"your note added as a further change"},
+ {t:"09:48",f:"F19",text:"proven: page checked, 3 pictures"},
+ {t:"09:20",f:"F18",text:"proven: page checked, 2 pictures"},
+ {t:"08:55",f:"F17",text:"stopped on your word"},
+ {t:"08:40",f:null,text:"preflight done: sandbox matches landing/dec-31"}
+];
+const ORDER=["waiting","building","built","landed","proven","stopped"];
+const RING={building:128,waiting:128,built:96,landed:62,proven:26};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const now=()=>new Date().toTimeString().slice(0,5);
+const asks=()=>chat.filter(m=>m.who==="ask");
+const fn=f=>`<span class="fn" data-f="${f}">${f}</span>`;
+const fname=f=>(flights.find(x=>x.n===f)||{}).name||"";
+let stick=true;
+
+function msgHtml(m,i){
+  if(m.who==="ask") return `<div class="msg ask" id="m${i}"><div class="meta">${fn(m.f)}<span>needs your call</span><span class="kind">${m.kind}</span><span>${m.t}</span></div>
+    <div class="q">${esc(m.q)}</div><div class="rec"><span>Recommended</span>${esc(m.rec)}</div>
+    <div class="acts"><button class="btn go" data-go="${i}">GO WITH RECOMMENDATION</button><button class="btn" data-reply="${m.f}">REPLY</button></div></div>`;
+  return `<div class="msg ${m.who}"><div class="meta"><span>${m.who==="you"?"You":"Tower"}</span>${m.f?fn(m.f):""}<span>${m.t}</span></div>${esc(m.text)}</div>`;
+}
+function scopeSvg(){
+  const shown=flights.filter(f=>RING[f.state]);
+  const blips=shown.map((f,i)=>{const a=(i/shown.length)*2*Math.PI-0.9, r=RING[f.state], x=150+r*Math.cos(a), y=150+r*Math.sin(a);
+    return `<g class="blip ${f.state}" data-f="${f.n}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/><text x="${(x+7).toFixed(1)}" y="${(y+3).toFixed(1)}">${f.n}${qn(f.n)?" ?"+qn(f.n):""}</text></g>`;}).join("");
+  return `<svg viewBox="0 0 300 300" role="img" aria-label="Scope of flights by state">
+    <circle class="sbg" cx="150" cy="150" r="144"/>
+    <circle class="ring" cx="150" cy="150" r="128"/><circle class="ring" cx="150" cy="150" r="96"/><circle class="ring" cx="150" cy="150" r="62"/><circle class="ring" cx="150" cy="150" r="26"/>
+    <line class="ring" x1="6" y1="150" x2="294" y2="150"/><line class="ring" x1="150" y1="6" x2="150" y2="294"/>
+    <text class="rl" x="154" y="19">BUILDING</text><text class="rl" x="154" y="51">BUILT</text><text class="rl" x="154" y="85">LANDED</text><text class="rl" x="154" y="121">PROVEN</text>
+    <g class="sweep"><line x1="150" y1="150" x2="294" y2="150"/></g>
+    ${blips}</svg>`;
+}
+function render(){
+  const c={};flights.forEach(f=>c[f.state]=(c[f.state]||0)+1);
+  $("tally").innerHTML=ORDER.filter(s=>c[s]).map(s=>`<span class="${s}"><span class="lbl">${s}</span><b>${String(c[s]).padStart(2,"0")}</b></span>`).join("");
+  const rows=[...flights].sort((a,b)=>ORDER.indexOf(a.state)-ORDER.indexOf(b.state));
+  $("board").innerHTML=rows.map(f=>`<tr><td>${fn(f.n)}</td><td>${qn(f.n)?`<span class="qc" data-f="${f.n}">${qn(f.n)}</span>`:'<span class="time">·</span>'}</td><td class="ask">${esc(f.name)}</td><td><span class="st ${f.state}">${f.state}</span></td><td>${esc(f.saved)}</td><td class="nt">${esc(f.note)}</td><td class="time">${f.at}</td></tr>`).join("");
+  $("fcount").textContent=flights.length;
+  $("scope").innerHTML=scopeSvg();
+  const landedCount=archive.reduce((n,d)=>n+d.rows.length,0);
+  $("lt").innerHTML=`<span class="lt ${logTab==="log"?"on":""}" data-lt="log">Tower log</span><span class="lt ${logTab==="arch"?"on":""}" data-lt="arch">Landed history <b>${landedCount}</b></span>`;
+  $("ltnote").textContent=logTab==="log"?"status history, newest first":"every flight that reached the runway";
+  if(logTab==="arch") $("log").innerHTML=archive.map(d=>`<div class="day">${d.day} · ${d.rows.length} landed</div>`+d.rows.map(r=>`<div class="arch"><span class="time">${r.landed}</span><span class="fnm" data-f="${r.f}">${r.f}</span><span>${esc(r.name)}</span><span class="${r.proven?"proven":"landed"}">${r.proven?"proven "+r.proven:"not yet checked"}</span><span>${r.pr}${r.proven?' · <a href="#" data-noop="1">proof page</a>':""}</span></div>`).join("")).join("");
+  else $("log").innerHTML=hist.map(h=>`<div class="row"><span class="time">${h.t}</span>${h.f?`<span class="fnm" data-f="${h.f}">${h.f}</span>`:'<span class="twr">TWR</span>'}<span>${esc(h.text)}</span></div>`).join("");
+  const q=asks();
+  const waitingOn=[...new Set(q.map(m=>m.f))];
+  $("hold").innerHTML=q.length?`<div class="t">Holding for your call · ${q.length} question${q.length>1?"s":""} on ${waitingOn.length} flight${waitingOn.length>1?"s":""}</div><div class="chips">${waitingOn.map(f=>`<span class="chip" data-f="${f}">${f} · ${qn(f)}</span>`).join("")}</div>`:`<div class="clear">● ALL CLEAR. NOTHING HOLDS FOR YOU.</div>`;
+  const chans=["all","tower"].concat(waitingOn); if(!chans.includes(chan)) chans.push(chan);
+  $("tabs").innerHTML=chans.map(c=>`<span class="tab ${chan===c?"on":""}" data-chan="${c}">${c}${c==="all"?(q.length?`<i>${q.length}</i>`:""):(qn(c)?`<i>${qn(c)}</i>`:"")}</span>`).join("");
+  const isFlight=chan!=="all"&&chan!=="tower";
+  $("to").textContent=isFlight?"TO "+chan:"TO TOWER";
+  const vis=m=>chan==="all"||(chan==="tower"?!m.f:m.f===chan);
+  $("stream").innerHTML=(isFlight?`<div class="meta" style="margin:0">${esc(fname(chan))}</div>`:"")+(chat.map((m,i)=>vis(m)?msgHtml(m,i):"").join("")||`<div class="meta">No messages on this channel yet.</div>`);
+  if(stick){const s=$("stream");s.scrollTop=s.scrollHeight;}
+}
+function call(f){ // click a flight number anywhere: open that flight's channel, addressed to it
+  chan=f; stick=true; $("menu").classList.remove("on"); render(); $("in").focus();
+}
+function send(){
+  const inp=$("in"), v=inp.value.trim(); if(!v) return;
+  const hit=v.match(/^@(F\d+)\s*(.*)/i);
+  const f=hit?flights.find(x=>x.n===hit[1].toUpperCase()):flights.find(x=>x.n===chan);
+  chat.push({who:"you",t:now(),f:f?f.n:undefined,text:hit&&f?hit[2]||"(note)":v});
+  chat.push({who:"ddd",t:now(),f:f?f.n:undefined,text:f?`Passed to the ${f.n} worker. (Mockup: its answer would arrive here.)`:"(Mockup: the tower's answer would arrive here, and stay here.)"});
+  if(f) hist.unshift({t:now(),f:f.n,text:"your note passed to the worker"});
+  inp.value=""; stick=true; render();
+}
+function menu(){
+  const inp=$("in"), m=$("menu"), hit=inp.value.match(/^@(\w*)$/);
+  if(!hit){m.classList.remove("on");return;}
+  const k=hit[1].toLowerCase(), list=flights.filter(f=>f.n.toLowerCase().includes(k)||f.name.toLowerCase().includes(k)).slice(0,6);
+  m.innerHTML=list.map(f=>`<div data-f="${f.n}"><b>${f.n}</b><span>${esc(f.name)}</span></div>`).join("");
+  m.classList.toggle("on",list.length>0);
+}
+document.addEventListener("click",e=>{
+  const d=a=>{const el=e.target.closest("["+a+"]");return el?el.getAttribute(a):null;};
+  if(e.target.id==="send"){send();return;}
+  let v;
+  if((v=d("data-go"))!==null){const m=chat[+v];chat.splice(+v,1);chat.push({who:"you",t:now(),f:m.f,text:"Go with the recommendation: "+m.rec});
+    const f=flights.find(x=>x.n===m.f);f.state="building";f.note="You said go. Worker has it.";f.at=now();hist.unshift({t:now(),f:m.f,text:"you said go; back in the air"});stick=true;render();return;}
+  if((v=d("data-theme-pick"))){theme(v);return;}
+  if(d("data-noop")){e.preventDefault();return;}
+  if((v=d("data-chan"))){chan=v;stick=true;render();return;}
+  if((v=d("data-lt"))){logTab=v;render();return;}
+  if((v=d("data-reply"))){chan=v;stick=false;render();$("in").focus();return;}
+  if((v=d("data-f"))){call(v);return;}
+});
+$("in").addEventListener("input",menu);
+$("in").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
+const THEMES=[["slate","Slate"],["paper","Paper"],["vice","Vice"]];
+function theme(t){document.body.dataset.theme=t;try{localStorage.setItem("ddd-tower-theme",t);}catch(e){}
+  $("themes").innerHTML=THEMES.map(([k,l])=>`<button data-theme-pick="${k}" class="${k===t?"on":""}">${l}</button>`).join("");}
+let saved="slate";try{saved=localStorage.getItem("ddd-tower-theme")||"slate";}catch(e){}
+theme(THEMES.some(x=>x[0]===saved)?saved:"slate");
+function tick(){$("clock").textContent=new Date().toTimeString().slice(0,8);}
+setInterval(tick,1000);tick();render();
+</script>
+</body>
+</html>

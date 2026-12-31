@@ -212,6 +212,16 @@ Rules for the controller:
 - A direct question from the user gets the answer as the whole reply: the plain form of the opening section, easy to scan, with no record and no board above or below it, so the answer is never buried. This holds even when the same turn also took a step; say that step in one line. The board comes back when a flight next reports, lands, or needs the user's call, without being asked; the user can also say "board" to see it. A question that needs reading across many files goes to a helper, so the controller keeps room for the whole day.
 - Where the tool tells you when a worker finishes, the board is a real stop even with flights in the air; when a worker reports, take the next step for its flight. Where it does not, wait as the helper rule says.
 
+### ui mode (experimental)
+
+The controller runs with a dashboard only when the user asks for it: `/ddd:flight-controller ui`, "ui mode", or `"ui": true` in `.ddd-config.json`. Without that, nothing in this section applies and the board prints in the terminal as before. Everything goes through `python3 <root>/tower.py`; it keeps each runway's messages in `<flight folder>/tower.json`, which only it writes.
+
+1. **Serve** — run `tower.py serve` in the background. One server shows every runway under `<home>/flights`, so there is one dashboard for all projects; if one is already running it prints the same address. Give the user that address once. It answers on this machine only, and the address carries a key: never post it anywhere.
+2. **Listen** — run `tower.py listen <flight folder>` in the background. It ends when the user writes in the dashboard and prints what they wrote, and for which flight. Handle it, then start it again. In ui mode a listener is always running; the dashboard shows the user whether one is.
+3. **Answer where it was asked** — a message from the dashboard is answered on the dashboard: `tower.py say <folder> "<answer>"`, with the flight's name as a last argument when it is about one flight. A note for a flight goes to that flight's worker. A message typed in the terminal is answered in the terminal.
+4. **Questions** — a serious question (rule 5) is put on the dashboard with `tower.py ask <folder> "<flight>" <kind> "<question>" "<recommendation>"`, beside `flight.py wait`. The user's answer arrives through listen; then `flight.py go`. It refuses a kind that is not serious, as `loop.py question` does.
+5. **No board in the terminal** — the dashboard reads the ledger, and every `flight.py` step adds its line to the dashboard's history. A turn ends with one plain line, not the board. The plain-language rule (rule 8) holds for everything said or asked there.
+
 ## philosophize
 
 `/ddd:philosophize <target>` audits a target — a codebase, a module, a folder, a process — with the five passes, in order. Each pass audits only what the passes before it left standing. It never edits: it ends with one `reported` report — the change list, in plain text — and waits. Approval hands the approved changes to the loop; the user may strike items first.
