@@ -162,7 +162,7 @@ body[data-theme=vice] .composer input:focus{border-color:var(--ok);box-shadow:0 
   </div>
   <div class="left">
     <div class="panel">
-      <div class="ph"><span>Flights <b id="fcount"></b></span><span>Click a flight number to open its channel · Qs = questions waiting on you</span></div>
+      <div class="ph"><span>Flights <b id="fcount"></b></span><span><button class="btn" id="donetoggle"></button></span></div>
       <div class="wrap"><table class="dep"><thead><tr><th>Flight</th><th>Qs</th><th>Ask</th><th>State</th><th>Saved</th><th>Remarks</th></tr></thead><tbody id="board"></tbody></table></div>
     </div>
     <div class="lower">
@@ -188,7 +188,7 @@ const key=new URLSearchParams(location.search).get("t")||"";
 const ORDER=["waiting","building","built","landed","proven","stopped"];
 const RING={building:128,waiting:128,built:96,landed:62,proven:26};
 const keep=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}return null;};
-let pulledAt=Date.now(); let state=null, lastText="", runway=keep("ddd-tower-runway"), chan="all", logTab="log", replyTo=null, stick=true;
+let hideDone=keep("ddd-tower-hide-done")!=="no"; let pulledAt=Date.now(); let state=null, lastText="", runway=keep("ddd-tower-runway"), chan="all", logTab="log", replyTo=null, stick=true;
 
 const rw=()=>state&&(state.runways.find(r=>r.folder===runway)||state.runways[0]);
 const byN=n=>rw().flights.find(f=>f.n===n);
@@ -260,10 +260,13 @@ function render(){
   $("link").innerHTML=working?`<span class="building"><span class="dots"><i></i><i></i><i></i></span>WORKING ON YOUR MESSAGE</span>`:r.listening?`<span class="proven">● TERMINAL LISTENING</span>`:`<span class="waiting">● NO TERMINAL LISTENING</span>`;
   const c={};r.flights.forEach(f=>c[f.state]=(c[f.state]||0)+1);
   $("tally").innerHTML=ORDER.filter(s=>c[s]).map(s=>`<span class="${s}"><span class="lbl">${s}</span><b>${String(c[s]).padStart(2,"0")}</b></span>`).join("");
-  const rows=[...r.flights].reverse().sort((a,b)=>ORDER.indexOf(a.state)-ORDER.indexOf(b.state));
-  $("fcount").textContent=r.flights.length;
-  $("board").innerHTML=rows.map(f=>`<tr><td>${fn(f.n)}</td><td>${f.qs?`<span class="qc" data-f="${esc(f.n)}">${f.qs}</span>`:'<span class="time">·</span>'}</td><td class="ask" title="${esc(f.ask)}">${esc(f.name)}</td><td><span class="st ${f.state}">${f.state}</span></td><td>${saved(f.saved)}</td><td class="nt">${esc(f.note)}</td></tr>`).join("")||`<tr><td colspan="6" class="nt">No flights on this board yet.</td></tr>`;
-  $("scope").innerHTML=scopeSvg(r.flights);
+  const isDone=f=>f.state==="proven"||f.state==="stopped", doneCount=r.flights.filter(isDone).length;
+  const live=hideDone?r.flights.filter(f=>!isDone(f)):r.flights;
+  const rows=[...live].reverse().sort((a,b)=>ORDER.indexOf(a.state)-ORDER.indexOf(b.state));
+  $("fcount").textContent=hideDone?`${live.length} open of ${r.flights.length}`:r.flights.length;
+  $("donetoggle").textContent=hideDone?`SHOW ${doneCount} DONE`:`HIDE ${doneCount} DONE`;
+  $("board").innerHTML=rows.map(f=>`<tr><td>${fn(f.n)}</td><td>${f.qs?`<span class="qc" data-f="${esc(f.n)}">${f.qs}</span>`:'<span class="time">·</span>'}</td><td class="ask" title="${esc(f.ask)}">${esc(f.name)}</td><td><span class="st ${f.state}">${f.state}</span></td><td>${saved(f.saved)}</td><td class="nt">${esc(f.note)}</td></tr>`).join("")||`<tr><td colspan="6" class="nt">${r.flights.length?"Nothing is open. Every flight is proven or stopped.":"No flights on this board yet."}</td></tr>`;
+  $("scope").innerHTML=scopeSvg(live);
   const landed=r.flights.filter(f=>f.state==="landed"||f.state==="proven").sort((a,b)=>String(b.landed_at||b.proven_at||"").localeCompare(String(a.landed_at||a.proven_at||"")));
   $("lt").innerHTML=`<span class="lt ${logTab==="log"?"on":""}" data-lt="log">Tower log</span><span class="lt ${logTab==="arch"?"on":""}" data-lt="arch">Landed history <b>${landed.length}</b></span>`;
   $("ltnote").textContent=logTab==="log"?"status history, newest first":"every flight that reached the runway";
@@ -305,6 +308,7 @@ document.addEventListener("click",e=>{
   const d=a=>{const el=e.target.closest("["+a+"]");return el?el.getAttribute(a):null;};
   if(e.target.id==="send"){send();return;}
   let v;
+  if(e.target.id==="donetoggle"){hideDone=!hideDone;keep("ddd-tower-hide-done",hideDone?"yes":"no");render();return;}
   if(e.target.id==="gear"||e.target.id==="gearclose"){$("settings").hidden=!$("settings").hidden;return;}
   if(e.target.id==="addserver"){servers({add:$("newserver").value.trim(),port:$("newport").value.trim()||null});return;}
   if((v=d("data-unserver"))){servers({remove:v});return;}
