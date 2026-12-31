@@ -136,6 +136,10 @@ body[data-theme=vice] .composer input:focus{border-color:var(--ok);box-shadow:0 
 .dots i{display:inline-block;width:5px;height:5px;background:var(--accent);margin-right:3px;animation:dot 1.2s infinite}
 .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
 @keyframes dot{0%,60%,100%{opacity:.2;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+.pic{display:block;max-width:100%;max-height:320px;margin-top:6px;border:1px solid var(--line);cursor:zoom-in}
+.dep tbody tr{cursor:pointer}
+.dep tr.sel td{background:var(--tint)}
+.dep tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 </style>
 </head>
 <body class="dark" data-theme="slate">
@@ -176,8 +180,9 @@ body[data-theme=vice] .composer input:focus{border-color:var(--ok);box-shadow:0 
     <div class="tabs" id="tabs"></div>
     <div class="hold" id="hold"></div>
     <div class="stream" id="stream"></div>
-    <div class="composer"><div class="menu" id="menu"></div><span class="to" id="to"></span><input id="in" placeholder="> type your message" /><button class="btn go" id="send">SEND</button></div>
-    <div class="hint">TOWER holds your one-off questions and their answers. Each flight has its own channel for its questions and your notes. ALL shows everything in time order.</div>
+    <div class="composer"><div class="menu" id="menu"></div><span class="to" id="to"></span><input id="in" placeholder="> type your message, or paste a picture" /><button class="btn" id="attach" title="Attach a picture">+ PIC</button><input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden /><button class="btn go" id="send">SEND</button></div>
+    <div class="hint" id="attached" style="color:var(--accent)"></div>
+    <div class="hint">TOWER = one-off questions. Each flight has its own channel. ALL = everything.</div>
   </div>
 </div>
 
@@ -188,7 +193,7 @@ const key=new URLSearchParams(location.search).get("t")||"";
 const ORDER=["waiting","building","built","landed","proven","stopped"];
 const RING={building:128,waiting:128,built:96,landed:62,proven:26};
 const keep=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}return null;};
-let hideDone=keep("ddd-tower-hide-done")!=="no"; let pulledAt=Date.now(); let state=null, lastText="", runway=keep("ddd-tower-runway"), chan="all", logTab="log", replyTo=null, stick=true;
+let attachedPic=null; let hideDone=keep("ddd-tower-hide-done")!=="no"; let pulledAt=Date.now(); let state=null, lastText="", runway=keep("ddd-tower-runway"), chan="all", logTab="log", replyTo=null, stick=true;
 
 const rw=()=>state&&(state.runways.find(r=>r.folder===runway)||state.runways[0]);
 const byN=n=>rw().flights.find(f=>f.n===n);
@@ -205,9 +210,18 @@ async function pull(){
     if(text!==lastText){lastText=text;state=JSON.parse(text);render();}
   }catch(e){$("offline").textContent=e.message==="key"?"Wrong address: open the one the terminal printed.":"Dashboard server is not answering.";}
 }
-async function post(text,flightName,answers){
+function attach(file){
+  if(!file) return;
+  if(!/^image\/(png|jpeg|gif|webp)$/.test(file.type)){$("attached").textContent="Only png, jpg, gif or webp pictures.";return;}
+  if(file.size>8*1024*1024){$("attached").textContent="That picture is over 8 MB.";return;}
+  const reader=new FileReader();
+  reader.onload=()=>{attachedPic=reader.result;$("attached").innerHTML=`Picture attached: ${esc(file.name||"pasted picture")} · <span class="fnm" id="unattach">remove</span>`;};
+  reader.readAsDataURL(file);
+}
+function unattach(){attachedPic=null;$("attached").textContent="";$("file").value="";}
+async function post(text,flightName,answers,image){
   const r=await fetch("/api/say?t="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({folder:rw().folder,text,flight:flightName||null,answers:answers||null})});
+    body:JSON.stringify({folder:rw().folder,text,flight:flightName||null,answers:answers||null,image:image||null})});
   if(!r.ok){const b=await r.json().catch(()=>({}));$("offline").textContent=b.error||"Message not sent.";return false;}
   stick=true; await pull(); return true;
 }
@@ -225,7 +239,12 @@ function msgHtml(m){
     <div class="q">${esc(m.text)}</div><div class="rec"><span>Recommended</span>${esc(m.recommended)}</div>
     ${m.open?`<div class="acts"><button class="btn go" data-go="${m.id}">GO WITH RECOMMENDATION</button><button class="btn" data-reply="${m.id}">REPLY</button></div>`:`<div class="rec"><span>Your answer</span>${esc(m.answer)}</div>`}</div>`;
   const you=m.kind==="you";
-  return `<div class="msg ${you?"you":"ddd"}"><div class="meta"><span>${you?"You":"Tower"}</span>${fn(m.f)}<span>${hhmm(m.at)}</span></div>${esc(m.text)}</div>`;
+  return `<div class="msg ${you?"you":"ddd"}"><div class="meta"><span>${you?"You":"Tower"}</span>${fn(m.f)}<span>${hhmm(m.at)}</span></div>${esc(m.text)}${pic(m)}</div>`;
+}
+function pic(m){
+  if(!m.image) return "";
+  const url=`/api/file?t=${encodeURIComponent(key)}&folder=${encodeURIComponent(rw().folder)}&name=${encodeURIComponent(m.image)}`;
+  return `<a href="${url}" target="_blank" rel="noopener"><img class="pic" src="${url}" alt="picture" loading="lazy" /></a>`;
 }
 function scopeSvg(flights){
   const shown=flights.filter(f=>RING[f.state]).slice(0,24);
@@ -265,7 +284,7 @@ function render(){
   const rows=[...live].reverse().sort((a,b)=>ORDER.indexOf(a.state)-ORDER.indexOf(b.state));
   $("fcount").textContent=hideDone?`${live.length} open of ${r.flights.length}`:r.flights.length;
   $("donetoggle").textContent=hideDone?`SHOW ${doneCount} DONE`:`HIDE ${doneCount} DONE`;
-  $("board").innerHTML=rows.map(f=>`<tr><td>${fn(f.n)}</td><td>${f.qs?`<span class="qc" data-f="${esc(f.n)}">${f.qs}</span>`:'<span class="time">·</span>'}</td><td class="ask" title="${esc(f.ask)}">${esc(f.name)}</td><td><span class="st ${f.state}">${f.state}</span></td><td>${saved(f.saved)}</td><td class="nt">${esc(f.note)}</td></tr>`).join("")||`<tr><td colspan="6" class="nt">${r.flights.length?"Nothing is open. Every flight is proven or stopped.":"No flights on this board yet."}</td></tr>`;
+  $("board").innerHTML=rows.map(f=>`<tr data-f="${esc(f.n)}" class="${chan===f.n?"sel":""}"><td>${fn(f.n)}</td><td>${f.qs?`<span class="qc" data-f="${esc(f.n)}">${f.qs}</span>`:'<span class="time">·</span>'}</td><td class="ask" title="${esc(f.ask)}">${esc(f.name)}</td><td><span class="st ${f.state}">${f.state}</span></td><td>${saved(f.saved)}</td><td class="nt">${esc(f.note)}</td></tr>`).join("")||`<tr><td colspan="6" class="nt">${r.flights.length?"Nothing is open. Every flight is proven or stopped.":"No flights on this board yet."}</td></tr>`;
   $("scope").innerHTML=scopeSvg(live);
   const landed=r.flights.filter(f=>f.state==="landed"||f.state==="proven").sort((a,b)=>String(b.landed_at||b.proven_at||"").localeCompare(String(a.landed_at||a.proven_at||"")));
   $("lt").innerHTML=`<span class="lt ${logTab==="log"?"on":""}" data-lt="log">Tower log</span><span class="lt ${logTab==="arch"?"on":""}" data-lt="arch">Landed history <b>${landed.length}</b></span>`;
@@ -279,7 +298,9 @@ function render(){
   const waitingOn=[...new Set(open.map(m=>m.f))], qn=n=>open.filter(m=>m.f===n).length;
   $("hold").innerHTML=open.length?`<div class="t">Holding for your call · ${open.length} question${open.length>1?"s":""} on ${waitingOn.length} flight${waitingOn.length>1?"s":""}</div><div class="chips">${waitingOn.map(n=>`<span class="chip" data-f="${esc(n)}">${esc(n)} · ${qn(n)}</span>`).join("")}</div>`:`<div class="clear">● ALL CLEAR. NOTHING HOLDS FOR YOU.</div>`;
   if(chan!=="all"&&chan!=="tower"&&!byN(chan)) chan="all";
-  const chans=["all","tower"].concat(waitingOn); if(!chans.includes(chan)) chans.push(chan);
+  const talked=chat.map(m=>m.f).filter(Boolean), waitingNow=r.flights.filter(f=>f.state==="waiting").map(f=>f.n);
+  const num=n=>+n.slice(1), rest=[...new Set(talked.concat(waitingNow))].filter(n=>!waitingOn.includes(n)).sort((a,b)=>num(b)-num(a));
+  const chans=["all","tower"].concat(waitingOn,rest); if(!chans.includes(chan)) chans.push(chan);
   $("tabs").innerHTML=chans.map(x=>`<span class="tab ${chan===x?"on":""}" data-chan="${esc(x)}">${esc(x)}${x==="all"?(open.length?`<i>${open.length}</i>`:""):(qn(x)?`<i>${qn(x)}</i>`:"")}</span>`).join("");
   const isFlight=chan!=="all"&&chan!=="tower";
   if(replyTo&&!open.some(m=>m.id===replyTo)) replyTo=null;
@@ -292,10 +313,10 @@ function render(){
 }
 function openChannel(n){chan=n;replyTo=null;stick=true;$("menu").classList.remove("on");render();$("in").focus();}
 async function send(){
-  const inp=$("in"), v=inp.value.trim(); if(!v||!rw()) return;
+  const inp=$("in"), v=inp.value.trim(); if((!v&&!attachedPic)||!rw()) return;
   const hit=v.match(/^@(F\d+)\s*(.*)/i), target=hit?byN(hit[1].toUpperCase()):byN(chan);
-  const text=hit&&target?(hit[2]||"(note)"):v;
-  inp.value=""; if(await post(text,target&&!replyTo?target.name:null,replyTo)) replyTo=null; else inp.value=v;
+  const text=hit&&target?(hit[2]||(attachedPic?"":"(note)")):v;
+  inp.value=""; if(await post(text,target&&!replyTo?target.name:null,replyTo,attachedPic)){replyTo=null;unattach();} else inp.value=v;
 }
 function menu(){
   const m=$("menu"), hit=$("in").value.match(/^@(\w*)$/);
@@ -306,8 +327,11 @@ function menu(){
 }
 document.addEventListener("click",e=>{
   const d=a=>{const el=e.target.closest("["+a+"]");return el?el.getAttribute(a):null;};
+  if(e.target.closest("a")) return;
   if(e.target.id==="send"){send();return;}
   let v;
+  if(e.target.id==="attach"){$("file").click();return;}
+  if(e.target.id==="unattach"){unattach();return;}
   if(e.target.id==="donetoggle"){hideDone=!hideDone;keep("ddd-tower-hide-done",hideDone?"yes":"no");render();return;}
   if(e.target.id==="gear"||e.target.id==="gearclose"){$("settings").hidden=!$("settings").hidden;return;}
   if(e.target.id==="addserver"){servers({add:$("newserver").value.trim(),port:$("newport").value.trim()||null});return;}
@@ -320,6 +344,8 @@ document.addEventListener("click",e=>{
   if((v=d("data-f"))){openChannel(v);return;}
 });
 $("runways").addEventListener("change",e=>{runway=e.target.value;keep("ddd-tower-runway",runway);chan="all";replyTo=null;stick=true;render();});
+$("file").addEventListener("change",e=>attach(e.target.files[0]));
+document.addEventListener("paste",e=>{const item=[...(e.clipboardData||{items:[]}).items].find(i=>i.kind==="file"&&i.type.startsWith("image/"));if(item){e.preventDefault();attach(item.getAsFile());}});
 $("in").addEventListener("input",menu);
 $("in").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
 const THEMES=[["slate","Slate"],["paper","Paper"],["vice","Vice"]];

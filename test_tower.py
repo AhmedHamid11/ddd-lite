@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import tempfile
@@ -86,6 +87,26 @@ class TowerTest(unittest.TestCase):
         flight.open_runway(other, "Another project", "main", "Main only")
         self.assertEqual([runway["folder"] for runway in tower.all_state()["runways"]],
                          ["2026-12-31-demo", "2026-12-30-other"])
+
+    def test_a_picture_goes_both_ways_and_only_real_pictures_are_kept(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+        sent = tower.user_say(self.folder, "", image="data:image/png;base64," + base64.b64encode(png).decode())
+        self.assertEqual((sent["text"], sent["image"]), ("(picture)", f"{sent['id']}.png"))
+        heard = tower.listen(self.folder, wait_seconds=0, give_up_after=0)
+        self.assertIn(os.path.join(self.folder, "tower-files", sent["image"]), heard)
+        self.assertEqual(tower.picture_for_page("2026-12-31-demo", sent["image"]), (png, "image/png"))
+        source = os.path.join(self.tmp.name, "proof.png")
+        with open(source, "wb") as image_file:
+            image_file.write(png)
+        tower.show(self.folder, source, "The total after the fix", "Fix the total")
+        shown = self.events("tower")[-1]
+        self.assertEqual((shown["flight"], shown["image"]), ("Fix the total", f"{shown['id']}.png"))
+        for bad in ("data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64," + base64.b64encode(b"<svg>").decode()):
+            with self.assertRaisesRegex(tower.TowerError, "png, jpg, gif or webp"):
+                tower.user_say(self.folder, "look", image=bad)
+        for bad_name in ("../flight.json", "1.svg", "99.png"):
+            with self.assertRaisesRegex(tower.TowerError, "no such picture"):
+                tower.picture_for_page("2026-12-31-demo", bad_name)
 
     def test_a_server_is_added_by_its_ssh_name_only(self):
         for bad in ("-oProxyCommand=evil", "host;rm -rf", "a b", ""):
