@@ -100,7 +100,9 @@ decide the work is done.
   the board with a question count on each flight, a chat with a channel for
   the tower and one for each flight, a status history, and the flights that
   have landed. `listen` hands what you write there to the controller's
-  terminal; `say` and `ask` put its answers and questions on the page. Without
+  terminal; `say` and `ask` put its answers and questions on the page. Runways
+  on a server you reach over ssh show on the same page once you add the server
+  in Settings (`tower.py server add <ssh name>`). Without
   it the controller works in the terminal as before.
 - `loop.py` enforces the order of the loop. Each step is recorded in
   `<thread folder>/loop.json`: `start` (the lessons read, or none apply),

@@ -220,7 +220,8 @@ The controller runs with a dashboard only when the user asks for it: `/ddd:fligh
 2. **Listen** — run `tower.py listen <flight folder>` in the background. It ends when the user writes in the dashboard and prints what they wrote, and for which flight. Handle it, then start it again. In ui mode a listener is always running; the dashboard shows the user whether one is.
 3. **Answer where it was asked** — a message from the dashboard is answered on the dashboard: `tower.py say <folder> "<answer>"`, with the flight's name as a last argument when it is about one flight. A note for a flight goes to that flight's worker. A message typed in the terminal is answered in the terminal.
 4. **Questions** — a serious question (rule 5) is put on the dashboard with `tower.py ask <folder> "<flight>" <kind> "<question>" "<recommendation>"`, beside `flight.py wait`. The user's answer arrives through listen; then `flight.py go`. It refuses a kind that is not serious, as `loop.py question` does.
-5. **No board in the terminal** — the dashboard reads the ledger, and every `flight.py` step adds its line to the dashboard's history. A turn ends with one plain line, not the board. The plain-language rule (rule 8) holds for everything said or asked there.
+5. **Other machines** — the dashboard the user looks at runs on their own computer. A runway kept on a server they reach over ssh shows there once `tower.py serve` runs on that server and the user adds it: in the dashboard's Settings, or `tower.py server add <ssh name>`. The dashboard opens the ssh tunnel itself. On a server, start `serve` and `listen` as in steps 1 and 2 and tell the user to add the server; never open the port to the network.
+6. **No board in the terminal** — the dashboard reads the ledger, and every `flight.py` step adds its line to the dashboard's history. A turn ends with one plain line, not the board. The plain-language rule (rule 8) holds for everything said or asked there.
 
 ## philosophize
 
