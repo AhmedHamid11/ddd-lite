@@ -131,6 +131,11 @@ body[data-theme=vice] .composer input:focus{border-color:var(--ok);box-shadow:0 
 .sbody{padding:12px 16px;max-width:820px}
 .sbody p{margin:0 0 10px;color:var(--muted);font:13px/1.5 var(--sans)}
 .srow{display:grid;grid-template-columns:minmax(120px,220px) 1fr auto;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.msg.wait{color:var(--muted);border-style:dashed}
+.dots{display:inline-block;margin-right:6px}
+.dots i{display:inline-block;width:5px;height:5px;background:var(--accent);margin-right:3px;animation:dot 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,60%,100%{opacity:.2;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 </style>
 </head>
 <body class="dark" data-theme="slate">
@@ -183,7 +188,7 @@ const key=new URLSearchParams(location.search).get("t")||"";
 const ORDER=["waiting","building","built","landed","proven","stopped"];
 const RING={building:128,waiting:128,built:96,landed:62,proven:26};
 const keep=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}return null;};
-let state=null, lastText="", runway=keep("ddd-tower-runway"), chan="all", logTab="log", replyTo=null, stick=true;
+let pulledAt=Date.now(); let state=null, lastText="", runway=keep("ddd-tower-runway"), chan="all", logTab="log", replyTo=null, stick=true;
 
 const rw=()=>state&&(state.runways.find(r=>r.folder===runway)||state.runways[0]);
 const byN=n=>rw().flights.find(f=>f.n===n);
@@ -196,7 +201,7 @@ async function pull(){
   try{
     const r=await fetch("/api/state?t="+encodeURIComponent(key),{cache:"no-store"});
     if(!r.ok) throw new Error(r.status===403?"key":"down");
-    const text=await r.text(); $("offline").textContent="";
+    const text=await r.text(); $("offline").textContent=""; pulledAt=Date.now();
     if(text!==lastText){lastText=text;state=JSON.parse(text);render();}
   }catch(e){$("offline").textContent=e.message==="key"?"Wrong address: open the one the terminal printed.":"Dashboard server is not answering.";}
 }
@@ -205,6 +210,15 @@ async function post(text,flightName,answers){
     body:JSON.stringify({folder:rw().folder,text,flight:flightName||null,answers:answers||null})});
   if(!r.ok){const b=await r.json().catch(()=>({}));$("offline").textContent=b.error||"Message not sent.";return false;}
   stick=true; await pull(); return true;
+}
+function elapsed(at){
+  const s=Math.max(0,Math.round((Date.parse(state.now)-Date.parse(at)+Date.now()-pulledAt)/1000));
+  return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+}
+function tickWaits(){document.querySelectorAll("[data-since]").forEach(el=>{el.textContent=elapsed(el.dataset.since);});}
+function waitHtml(m,r){
+  const label=m.id<=r.delivered?"Picked up. Working on it":r.listening?"Sent. Waiting to be picked up":"No terminal is listening. Your message is kept";
+  return `<div class="msg ddd wait"><div class="meta"><span>Tower</span>${fn(m.f)}</div><span class="dots"><i></i><i></i><i></i></span>${label} · <span data-since="${esc(m.at)}"></span></div>`;
 }
 function msgHtml(m){
   if(m.kind==="ask") return `<div class="msg ask" id="m${m.id}"><div class="meta">${fn(m.f)}<span>${m.open?"needs your call":"answered"}</span><span class="kind">${esc(m.ask_kind)}</span><span>${hhmm(m.at)}</span></div>
@@ -240,7 +254,10 @@ function render(){
   runway=r.folder;
   $("runways").innerHTML=state.runways.map(x=>`<option value="${esc(x.folder)}" ${x.folder===r.folder?"selected":""}>${esc(x.server?x.folder.replace(":"," · "):x.folder)}</option>`).join("");
   $("rwname").textContent=r.runway; $("rwname").title=r.runway; $("branch").textContent=r.branch;
-  $("link").innerHTML=r.listening?`<span class="proven">● TERMINAL LISTENING</span>`:`<span class="waiting">● NO TERMINAL LISTENING</span>`;
+  const lastIn={}; r.events.forEach(e=>{if(e.kind!=="status")lastIn[e.f||""]=e;});
+  const pending=Object.values(lastIn).filter(m=>m.kind==="you").sort((a,b)=>a.id-b.id);
+  const working=pending.some(m=>m.id<=r.delivered);
+  $("link").innerHTML=working?`<span class="building"><span class="dots"><i></i><i></i><i></i></span>WORKING ON YOUR MESSAGE</span>`:r.listening?`<span class="proven">● TERMINAL LISTENING</span>`:`<span class="waiting">● NO TERMINAL LISTENING</span>`;
   const c={};r.flights.forEach(f=>c[f.state]=(c[f.state]||0)+1);
   $("tally").innerHTML=ORDER.filter(s=>c[s]).map(s=>`<span class="${s}"><span class="lbl">${s}</span><b>${String(c[s]).padStart(2,"0")}</b></span>`).join("");
   const rows=[...r.flights].reverse().sort((a,b)=>ORDER.indexOf(a.state)-ORDER.indexOf(b.state));
@@ -266,7 +283,8 @@ function render(){
   $("to").textContent=replyTo?"ANSWER Q"+replyTo:isFlight?"TO "+chan:"TO TOWER";
   const vis=m=>chan==="all"||(chan==="tower"?!m.f:m.f===chan);
   const s=$("stream"), nearEnd=s.scrollHeight-s.scrollTop-s.clientHeight<60;
-  s.innerHTML=(isFlight?`<div class="meta" style="margin:0">${esc(byN(chan).name)}</div>`:"")+(chat.filter(vis).map(msgHtml).join("")||`<div class="meta">No messages on this channel yet.</div>`);
+  s.innerHTML=(isFlight?`<div class="meta" style="margin:0">${esc(byN(chan).name)}</div>`:"")+(chat.filter(vis).map(msgHtml).join("")||`<div class="meta">No messages on this channel yet.</div>`)+pending.filter(vis).map(m=>waitHtml(m,r)).join("");
+  tickWaits();
   if(stick||nearEnd) s.scrollTop=s.scrollHeight; stick=false;
 }
 function openChannel(n){chan=n;replyTo=null;stick=true;$("menu").classList.remove("on");render();$("in").focus();}
@@ -306,7 +324,7 @@ function theme(t){document.body.dataset.theme=t;keep("ddd-tower-theme",t);
 const savedTheme=keep("ddd-tower-theme");
 theme(THEMES.some(x=>x[0]===savedTheme)?savedTheme:"slate");
 function tick(){$("clock").textContent=new Date().toTimeString().slice(0,8);}
-setInterval(tick,1000);tick();pull();setInterval(pull,2000);
+setInterval(tick,1000);setInterval(tickWaits,1000);tick();pull();setInterval(pull,2000);
 </script>
 </body>
 </html>

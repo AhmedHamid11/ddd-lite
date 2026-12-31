@@ -77,6 +77,7 @@ class TowerTest(unittest.TestCase):
         self.assertIn("to: flight 'Fix the total'", heard)
         self.assertIn("text: Use the net total.", heard)
         self.assertTrue(tower.is_listening(self.folder))
+        self.assertEqual(tower.runway_state(self.folder)["delivered"], self.events("you")[-1]["id"])
         with self.assertRaisesRegex(tower.TowerError, "no message"):
             tower.listen(self.folder, wait_seconds=0, give_up_after=0)
 

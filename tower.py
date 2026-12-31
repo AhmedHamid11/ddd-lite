@@ -231,6 +231,7 @@ def runway_state(folder):
     with store(folder) as data:
         sync_into(data, ledger)
         events = [dict(event) for event in data["events"]]
+        delivered = data["delivered"]
     numbers = {entry["name"]: f"F{index}" for index, entry in enumerate(ledger["flights"], start=1)}
     reached = {}
     for event in events:
@@ -247,7 +248,8 @@ def runway_state(folder):
                         "landed_at": reached.get(entry["name"], {}).get("landed"),
                         "proven_at": reached.get(entry["name"], {}).get("proven")})
     return {"folder": os.path.basename(folder), "runway": ledger["runway"], "branch": ledger["branch"],
-            "holds": ledger["holds"], "flights": flights, "events": events, "listening": is_listening(folder)}
+            "holds": ledger["holds"], "flights": flights, "events": events, "listening": is_listening(folder),
+            "delivered": delivered}
 
 
 def local_state():
