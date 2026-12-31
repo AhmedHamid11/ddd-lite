@@ -7,6 +7,7 @@ Usage: tower.py serve [port]
      | listen <flight folder> [more folders ...]
      | say <flight folder> "<answer>" ["<flight name>"]
      | ask <flight folder> "<flight name>" cannot-undo|production|sent-outside|business-rule "<question>" "<recommendation>"
+     | server add <ssh name> [port] | server remove <ssh name> | server list
 """
 import contextlib
 import fcntl
@@ -14,8 +15,12 @@ import json
 import os
 import re
 import secrets
+import socket
+import subprocess
 import sys
+import threading
 import time
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -26,6 +31,9 @@ import loop
 STORE_NAME = "tower.json"
 HEARTBEAT_NAME = "tower.listening"
 TOKEN_NAME = "tower.token"
+SERVERS_NAME = "tower-servers.json"
+SSH_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]*$")
+REMOTE_KEY_COMMAND = 'cat "${DDD_HOME:-$HOME/Documents/ddd}/tower.token"'
 PAGE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tower", "index.html")
 DEFAULT_PORT = 8791
 HEARTBEAT_SECONDS = 6
@@ -242,14 +250,165 @@ def runway_state(folder):
             "holds": ledger["holds"], "flights": flights, "events": events, "listening": is_listening(folder)}
 
 
-def all_state():
+def local_state():
     runways = []
     for folder in runway_folders():
         try:
-            runways.append(runway_state(folder))
+            runways.append(dict(runway_state(folder), server=""))
         except (flight.FlightError, ValueError, KeyError):
             continue
-    return {"runways": runways, "now": now()}
+    return runways
+
+
+def read_servers():
+    """The other machines whose runways this dashboard also shows, each reached by its ssh name."""
+    try:
+        with open(os.path.join(home(), SERVERS_NAME)) as servers_file:
+            return json.load(servers_file)
+    except (OSError, ValueError):
+        return []
+
+
+def write_servers(servers):
+    os.makedirs(home(), exist_ok=True)
+    with open(os.path.join(home(), SERVERS_NAME), "w") as servers_file:
+        json.dump(servers, servers_file, indent=1)
+        servers_file.write("\n")
+
+
+def add_server(host, port=DEFAULT_PORT):
+    host = str(host or "").strip()
+    if not SSH_NAME.match(host):
+        raise TowerError("give the server's ssh name, the word you type after `ssh`: letters, digits, dots, dashes, @")
+    if not str(port).isdigit() or not 1 <= int(port) <= 65535:
+        raise TowerError("the port is a number from 1 to 65535")
+    servers = [server for server in read_servers() if server["host"] != host]
+    write_servers(servers + [{"host": host, "port": int(port)}])
+    return f"{host} added: its runways show on the dashboard once tower.py serve runs there"
+
+
+def remove_server(host):
+    servers = read_servers()
+    if not any(server["host"] == host for server in servers):
+        raise TowerError(f"no server named '{host}'")
+    write_servers([server for server in servers if server["host"] != host])
+    return f"{host} removed"
+
+
+def list_servers():
+    return "; ".join(f"{server['host']} (port {server['port']})" for server in read_servers()) or "no servers added"
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class Remote:
+    """One other machine: an ssh tunnel to the dashboard running there, and the last state read through it."""
+
+    def __init__(self, host, port):
+        self.host, self.port = host, port
+        self.tunnel, self.local_port, self.key = None, None, ""
+        self.runways, self.problem, self.closed = [], "connecting", False
+        threading.Thread(target=self.keep_fresh, daemon=True).start()
+
+    def keep_fresh(self):
+        while not self.closed:
+            try:
+                self.runways = self.request("/api/state")["runways"]
+                self.problem = ""
+            except TowerError as error:
+                self.runways, self.problem = [], str(error)
+            time.sleep(2)
+
+    def connect(self):
+        if self.tunnel is not None and self.tunnel.poll() is None:
+            return
+        options = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"]
+        try:
+            asked = subprocess.run(options + [self.host, REMOTE_KEY_COMMAND], capture_output=True, text=True, timeout=25)
+        except (OSError, subprocess.TimeoutExpired):
+            raise TowerError(f"cannot reach {self.host} over ssh")
+        if asked.returncode != 0 or not asked.stdout.strip():
+            reason = (asked.stderr.strip().splitlines() or ["no dashboard has run there yet"])[-1]
+            raise TowerError(f"cannot read the dashboard key on {self.host}: {reason}")
+        self.key, self.local_port = asked.stdout.strip(), free_port()
+        self.tunnel = subprocess.Popen(
+            options + ["-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15", "-N", "-L",
+                       f"127.0.0.1:{self.local_port}:127.0.0.1:{self.port}", self.host],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1.5)
+
+    def request(self, path, body=None):
+        self.connect()
+        payload = None if body is None else json.dumps(body).encode()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                    f"http://127.0.0.1:{self.local_port}{path}?t={self.key}", data=payload), timeout=6) as answer:
+                return json.load(answer)
+        except urllib.error.HTTPError as error:
+            try:
+                raise TowerError(json.load(error).get("error") or f"{self.host} refused the request")
+            except ValueError:
+                raise TowerError(f"{self.host} refused the request")
+        except (OSError, ValueError):
+            raise TowerError(f"the dashboard is not running on {self.host}: start it there with tower.py serve")
+
+    def say(self, body):
+        return self.request("/api/say", body)
+
+    def close(self):
+        self.closed = True
+        if self.tunnel is not None and self.tunnel.poll() is None:
+            self.tunnel.terminate()
+
+
+REMOTES = {}
+REMOTES_LOCK = threading.Lock()
+
+
+def remotes(make=Remote):
+    """One live Remote for each server on the list; a removed server's tunnel is closed."""
+    with REMOTES_LOCK:
+        wanted = {server["host"]: server["port"] for server in read_servers()}
+        for host in [host for host, remote in REMOTES.items() if wanted.get(host) != remote.port]:
+            REMOTES.pop(host).close()
+        for host, port in wanted.items():
+            if host not in REMOTES:
+                REMOTES[host] = make(host, port)
+        return dict(REMOTES)
+
+
+def all_state():
+    runways, servers = local_state(), []
+    for host, remote in remotes().items():
+        theirs = [dict(runway, folder=f"{host}:{runway['folder']}", server=host) for runway in remote.runways
+                  if not runway.get("server")]
+        runways += theirs
+        servers.append({"host": host, "port": remote.port, "problem": remote.problem, "runways": len(theirs)})
+    return {"runways": runways, "servers": servers, "now": now()}
+
+
+def say_from_page(body):
+    """A message from the page: to a runway on this machine, or passed on to the server that holds it."""
+    name = str(body.get("folder") or "")
+    if ":" in name:
+        host, their_folder = name.split(":", 1)
+        remote = remotes().get(host)
+        if remote is None:
+            raise TowerError(f"no server named '{host}'")
+        return remote.say(dict(body, folder=their_folder))["id"]
+    return user_say(folder_named(name), body.get("text"), body.get("flight") or None, body.get("answers"))["id"]
+
+
+def change_servers(body):
+    if body.get("add"):
+        return add_server(body["add"], body.get("port") or DEFAULT_PORT)
+    if body.get("remove"):
+        return remove_server(body["remove"])
+    raise TowerError("say which server to add or remove")
 
 
 def folder_named(name):
@@ -299,18 +458,20 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, {"error": "not found"})
 
     def do_POST(self):
-        if urlparse(self.path).path != "/api/say":
+        path = urlparse(self.path).path
+        if path not in ("/api/say", "/api/servers"):
             return self.reply(404, {"error": "not found"})
         if not self.allowed():
             return self.reply(403, {"error": "open the dashboard with the address serve printed"})
         try:
             length = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(min(length, 4 * MESSAGE_LIMIT)) or b"{}")
-            event = user_say(folder_named(body.get("folder")), body.get("text"), body.get("flight") or None,
-                             body.get("answers"))
+            if path == "/api/servers":
+                return self.reply(200, {"ok": change_servers(body)})
+            answer = {"id": say_from_page(body)}
         except (TowerError, flight.FlightError, ValueError, AttributeError) as error:
             return self.reply(400, {"error": str(error)})
-        self.reply(200, {"id": event["id"]})
+        self.reply(200, answer)
 
 
 def ours_is_running(address):
@@ -338,7 +499,15 @@ def serve(port=DEFAULT_PORT):
     return "dashboard stopped"
 
 
-STEPS = {"serve": (serve, 0, 1), "listen": (listen, 1, None), "say": (say, 2, 3), "ask": (ask, 5, 5)}
+def server(action, *rest):
+    actions = {"add": (add_server, 1, 2), "remove": (remove_server, 1, 1), "list": (list_servers, 0, 0)}
+    if action not in actions or not actions[action][1] <= len(rest) <= actions[action][2]:
+        raise TowerError("server add <ssh name> [port] | server remove <ssh name> | server list")
+    return actions[action][0](*rest)
+
+
+STEPS = {"serve": (serve, 0, 1), "listen": (listen, 1, None), "say": (say, 2, 3), "ask": (ask, 5, 5),
+         "server": (server, 1, 3)}
 
 
 def main():

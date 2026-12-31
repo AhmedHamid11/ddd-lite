@@ -126,6 +126,11 @@ body[data-theme=vice] .composer input:focus{border-color:var(--ok);box-shadow:0 
 .rwname{font-size:11px;color:var(--muted);max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dep a,.arch a{color:var(--info)}
 .msg{white-space:pre-wrap;overflow-wrap:anywhere}
+.settings{position:fixed;top:64px;right:14px;width:min(820px,calc(100vw - 28px));z-index:20;background:var(--panel);border:1px solid var(--text)}
+.settings[hidden]{display:none}
+.sbody{padding:12px 16px;max-width:820px}
+.sbody p{margin:0 0 10px;color:var(--muted);font:13px/1.5 var(--sans)}
+.srow{display:grid;grid-template-columns:minmax(120px,220px) 1fr auto;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
 </style>
 </head>
 <body class="dark" data-theme="slate">
@@ -138,8 +143,18 @@ body[data-theme=vice] .composer input:focus{border-color:var(--ok);box-shadow:0 
     <div><span class="lbl">Line to the terminal</span><span class="val" id="link"></span><span class="lbl" id="offline" style="color:var(--accent);letter-spacing:0;text-transform:none"></span></div>
     <div class="tally" id="tally"></div>
     <div class="themes"><span class="lbl">Colour scheme</span><div class="row" id="themes"></div></div>
+    <div class="themes"><span class="lbl">Servers</span><div class="row"><button id="gear">SETTINGS</button></div></div>
   </div>
 
+  <div class="settings" id="settings" hidden>
+    <div class="ph"><span>Servers <b>where your runways live</b></span><button class="btn" id="gearclose">CLOSE</button></div>
+    <div class="sbody">
+      <p>This dashboard shows the runways on this computer. Add each server you reach over ssh and its runways show here too. The dashboard must also be running there (<code>tower.py serve</code>), and <code>ssh &lt;name&gt;</code> must work from this computer without asking for a password.</p>
+      <div id="servers"></div>
+      <div class="composer" style="padding:10px 0 0;border:0"><input id="newserver" placeholder="ssh name, the word you type after ssh" /><input id="newport" placeholder="port 8791" style="flex:0 0 110px" /><button class="btn go" id="addserver">ADD</button></div>
+      <div class="hint" id="serverr" style="padding:6px 0 0;color:var(--accent)"></div>
+    </div>
+  </div>
   <div class="left">
     <div class="panel">
       <div class="ph"><span>Flights <b id="fcount"></b></span><span>Click a flight number to open its channel · Qs = questions waiting on you</span></div>
@@ -208,11 +223,22 @@ function scopeSvg(flights){
     <text class="rl" x="154" y="19">BUILDING</text><text class="rl" x="154" y="51">BUILT</text><text class="rl" x="154" y="85">LANDED</text><text class="rl" x="154" y="121">PROVEN</text>
     <g class="sweep"><line x1="150" y1="150" x2="294" y2="150"/></g>${blips}</svg>`;
 }
+function renderServers(){
+  const list=(state&&state.servers)||[];
+  $("servers").innerHTML=`<div class="srow"><b>This computer</b><span class="proven">● ${state?state.runways.filter(x=>!x.server).length:0} runways</span><span></span></div>`+
+    list.map(s=>`<div class="srow"><b>${esc(s.host)}</b><span class="${s.problem?"waiting":"proven"}">● ${esc(s.problem||s.runways+" runways")}</span><button class="btn" data-unserver="${esc(s.host)}">REMOVE</button></div>`).join("");
+  $("gear").textContent=list.some(s=>s.problem)?"SETTINGS !":"SETTINGS";
+}
+async function servers(body){
+  const r=await fetch("/api/servers?t="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const b=await r.json().catch(()=>({})); $("serverr").textContent=r.ok?"":(b.error||"Not saved."); if(r.ok){$("newserver").value="";$("newport").value="";} await pull();
+}
 function render(){
+  renderServers();
   const r=rw();
   if(!r){$("board").innerHTML=`<tr><td colspan="7" class="nt">No runway is open yet. Start one with /ddd:flight-controller.</td></tr>`;return;}
   runway=r.folder;
-  $("runways").innerHTML=state.runways.map(x=>`<option value="${esc(x.folder)}" ${x.folder===r.folder?"selected":""}>${esc(x.folder)}</option>`).join("");
+  $("runways").innerHTML=state.runways.map(x=>`<option value="${esc(x.folder)}" ${x.folder===r.folder?"selected":""}>${esc(x.server?x.folder.replace(":"," · "):x.folder)}</option>`).join("");
   $("rwname").textContent=r.runway; $("rwname").title=r.runway; $("branch").textContent=r.branch;
   $("link").innerHTML=r.listening?`<span class="proven">● TERMINAL LISTENING</span>`:`<span class="waiting">● NO TERMINAL LISTENING</span>`;
   const c={};r.flights.forEach(f=>c[f.state]=(c[f.state]||0)+1);
@@ -261,6 +287,9 @@ document.addEventListener("click",e=>{
   const d=a=>{const el=e.target.closest("["+a+"]");return el?el.getAttribute(a):null;};
   if(e.target.id==="send"){send();return;}
   let v;
+  if(e.target.id==="gear"||e.target.id==="gearclose"){$("settings").hidden=!$("settings").hidden;return;}
+  if(e.target.id==="addserver"){servers({add:$("newserver").value.trim(),port:$("newport").value.trim()||null});return;}
+  if((v=d("data-unserver"))){servers({remove:v});return;}
   if((v=d("data-theme-pick"))){theme(v);return;}
   if((v=d("data-go"))){const m=rw().events.find(x=>x.id===+v);if(m)post("Go with the recommendation: "+m.recommended,null,m.id);return;}
   if((v=d("data-reply"))){const m=rw().events.find(x=>x.id===+v);if(m){chan=m.f;replyTo=m.id;render();$("in").focus();}return;}

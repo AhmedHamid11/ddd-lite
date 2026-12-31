@@ -86,6 +86,44 @@ class TowerTest(unittest.TestCase):
         self.assertEqual([runway["folder"] for runway in tower.all_state()["runways"]],
                          ["2026-12-31-demo", "2026-12-30-other"])
 
+    def test_a_server_is_added_by_its_ssh_name_only(self):
+        for bad in ("-oProxyCommand=evil", "host;rm -rf", "a b", ""):
+            with self.assertRaisesRegex(tower.TowerError, "ssh name"):
+                tower.add_server(bad)
+        tower.add_server("build-box")
+        tower.add_server("build-box", 9000)
+        self.assertEqual(tower.read_servers(), [{"host": "build-box", "port": 9000}])
+        tower.remove_server("build-box")
+        self.assertEqual(tower.read_servers(), [])
+
+    def test_a_servers_runways_show_beside_the_local_ones_and_take_messages(self):
+        sent = []
+
+        class FakeRemote:
+            def __init__(self, host, port):
+                self.host, self.port, self.problem = host, port, ""
+                self.runways = [{"folder": "2026-12-30-far", "runway": "Far sandbox", "flights": [], "events": []}]
+
+            def say(self, body):
+                sent.append(body)
+                return {"id": 7}
+
+            def close(self):
+                pass
+
+        tower.add_server("build-box")
+        self.addCleanup(tower.REMOTES.clear)
+        tower.remotes(make=FakeRemote)
+        state = tower.all_state()
+        self.assertEqual([(runway["server"], runway["folder"]) for runway in state["runways"]],
+                         [("", "2026-12-31-demo"), ("build-box", "build-box:2026-12-30-far")])
+        self.assertEqual(state["servers"], [{"host": "build-box", "port": tower.DEFAULT_PORT, "problem": "",
+                                             "runways": 1}])
+        self.assertEqual(tower.say_from_page({"folder": "build-box:2026-12-30-far", "text": "Hi"}), 7)
+        self.assertEqual(sent, [{"folder": "2026-12-30-far", "text": "Hi"}])
+        with self.assertRaisesRegex(tower.TowerError, "no server named"):
+            tower.say_from_page({"folder": "elsewhere:x", "text": "Hi"})
+
     def test_a_folder_name_cannot_reach_outside_the_flights_home(self):
         with self.assertRaisesRegex(tower.TowerError, "no runway named"):
             tower.folder_named("../../etc")
